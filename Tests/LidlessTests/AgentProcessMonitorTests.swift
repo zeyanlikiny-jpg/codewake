@@ -178,46 +178,110 @@ final class AgentProcessMonitorTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            scan(surfaces: [.paseo, .antigravity]).codexPresence,
-            .notDetected
+            scan(surfaces: [.paseo, .antigravity]).softwarePresence.openProviders,
+            [.paseo, .antigravity]
         )
     }
 
-    func testCodexPresenceDistinguishesDesktopCLIAndBoth() {
+    func testSoftwarePresenceGroupsEveryOpenAgentByProvider() {
+        let presence = scan(surfaces: [
+            .codexDesktop, .codexCLI, .claudeCodeDesktop, .paseo, .antigravity
+        ]).softwarePresence
+
         XCTAssertEqual(
-            CodexProcessPresence(scan: scan(surfaces: [.codexDesktop])),
-            .desktopOnly
+            presence.openProviders,
+            [.codex, .claudeCode, .paseo, .antigravity]
         )
         XCTAssertEqual(
-            CodexProcessPresence(scan: scan(surfaces: [.codexCLI])),
-            .cliOnly
+            presence.softwareKinds(for: .codex),
+            [.desktopApp, .commandLine]
         )
+        XCTAssertEqual(presence.softwareKinds(for: .claudeCode), [.desktopApp])
         XCTAssertEqual(
-            CodexProcessPresence(scan: scan(surfaces: [.codexDesktop, .codexCLI])),
-            .both
+            scan(surfaces: [.claudeCodeCLI]).softwarePresence
+                .softwareKinds(for: .claudeCode),
+            [.commandLine]
+        )
+        // Single-surface apps carry no desktop/command-line hint.
+        XCTAssertEqual(presence.softwareKinds(for: .paseo), [])
+        XCTAssertEqual(presence.softwareKinds(for: .antigravity), [])
+    }
+
+    func testSoftwarePresenceDistinguishesNoDetectionFromScanFailure() {
+        XCTAssertEqual(AgentSoftwarePresence(scan: nil), .scanFailed)
+        XCTAssertEqual(AgentSoftwarePresence(scan: nil).openProviders, [])
+        XCTAssertEqual(AgentSoftwarePresence(scan: scan(surfaces: [])), .detected([:]))
+        XCTAssertEqual(
+            scan(surfaces: [.claudeCodeCLI, .claudeCodeDesktop]).softwarePresence
+                .openProviders,
+            [.claudeCode]
         )
     }
 
-    func testCodexPresenceDistinguishesNoDetectionFromScanFailure() {
-        XCTAssertEqual(CodexProcessPresence(scan: nil), .scanFailed)
-        XCTAssertEqual(CodexProcessPresence(scan: scan(surfaces: [])), .notDetected)
-        XCTAssertEqual(
-            scan(surfaces: [.claudeCodeCLI, .claudeCodeDesktop]).codexPresence,
-            .notDetected
-        )
-    }
-
-    func testCodexPresenceDoesNotUseCPUAsTaskEvidence() {
+    func testSoftwarePresenceDoesNotUseCPUAsTaskEvidence() {
         let coldDesktop = scan(surfaces: [.codexDesktop], cpuNanoseconds: 0)
         let hotDesktop = scan(surfaces: [.codexDesktop], cpuNanoseconds: .max)
         let unavailableCPU = scan(surfaces: [.codexDesktop], cpuNanoseconds: nil)
 
-        XCTAssertEqual(coldDesktop.codexPresence, .desktopOnly)
-        XCTAssertEqual(hotDesktop.codexPresence, .desktopOnly)
-        XCTAssertEqual(unavailableCPU.codexPresence, .desktopOnly)
+        XCTAssertEqual(coldDesktop.softwarePresence, hotDesktop.softwarePresence)
+        XCTAssertEqual(unavailableCPU.softwarePresence, hotDesktop.softwarePresence)
         XCTAssertEqual(
-            CodexProcessPresence(snapshots: unavailableCPU.snapshots),
-            .desktopOnly
+            AgentSoftwarePresence(snapshots: unavailableCPU.snapshots),
+            .detected([.codex: [.codexDesktop]])
+        )
+    }
+
+    func testAgentStatusSectionListsOnlyOpenAgentsOrAgentsWithTasks() {
+        let presence = scan(surfaces: [.paseo, .antigravity]).softwarePresence
+
+        // Closed agents without a task (Codex, Claude Code here) are omitted,
+        // and rows follow the wake-source order.
+        XCTAssertEqual(
+            AgentStatusSection.providers(presence: presence, providersWithTasks: []),
+            [.antigravity, .paseo]
+        )
+        // An unfinished task keeps an agent listed even if no process was seen.
+        XCTAssertEqual(
+            AgentStatusSection.providers(
+                presence: presence,
+                providersWithTasks: [.codex]
+            ),
+            [.antigravity, .codex, .paseo]
+        )
+        // Cursor is never listed: its events are rejected as unsupported.
+        XCTAssertEqual(
+            AgentStatusSection.providers(
+                presence: .detected([:]),
+                providersWithTasks: [.cursor]
+            ),
+            []
+        )
+        XCTAssertEqual(
+            AgentStatusSection.observableProviders,
+            [.antigravity, .claudeCode, .codex, .paseo]
+        )
+    }
+
+    func testAgentStatusSectionNoticeDistinguishesEmptyFromUnknown() {
+        XCTAssertEqual(
+            AgentStatusSection.notice(presence: nil, listedProviders: []),
+            .notChecked
+        )
+        XCTAssertNil(AgentStatusSection.notice(presence: nil, listedProviders: [.codex]))
+        XCTAssertEqual(
+            AgentStatusSection.notice(presence: .detected([:]), listedProviders: []),
+            .noneOpen
+        )
+        XCTAssertNil(
+            AgentStatusSection.notice(
+                presence: .detected([.paseo: [.paseo]]),
+                listedProviders: [.paseo]
+            )
+        )
+        // A failed scan is reported even while agents with tasks stay listed.
+        XCTAssertEqual(
+            AgentStatusSection.notice(presence: .scanFailed, listedProviders: [.codex]),
+            .scanFailed
         )
     }
 

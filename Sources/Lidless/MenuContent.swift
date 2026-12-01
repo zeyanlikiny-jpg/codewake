@@ -99,7 +99,7 @@ struct MenuContent: View {
             Divider()
                 .padding(.horizontal, hInset)
 
-            AudioInputQuickSwitch()
+            SoundDeviceQuickPick()
                 .padding(.horizontal, hInset)
                 .padding(.vertical, 10)
 
@@ -116,7 +116,7 @@ struct MenuContent: View {
                     .padding(.bottom, 10)
             }
 
-            CodexStatusActions()
+            AgentStatusActions()
                 .padding(.horizontal, hInset)
                 .padding(.bottom, 10)
 
@@ -264,8 +264,8 @@ struct MenuContent: View {
         .onAppear {
             state.refreshState()
             state.refreshDisplayState()
-            state.refreshCodexStatus()
-            state.refreshAudioInputs()
+            state.refreshAgentStatus()
+            state.refreshAudioDevices()
         }
     }
 }
@@ -531,224 +531,6 @@ private struct AllDisplaysSleepRow: View {
     }
 }
 
-// MARK: - Audio input
-
-/// A single-action switch between the two inputs selected in Settings. The
-/// button names its destination so a device disappearing never turns a click
-/// into a surprising fallback to some other microphone.
-private struct AudioInputQuickSwitch: View {
-    @EnvironmentObject var state: AppState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Microphone input")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "mic.fill")
-                    .foregroundStyle(.secondary)
-                Text("Current system input")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                Text(verbatim: state.currentAudioInputDisplayName)
-                    .font(.caption.weight(.medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: currentInputAccessibilityLabel))
-
-            Button(action: performPrimaryAction) {
-                HStack(spacing: 7) {
-                    if case .switching = presentation {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Image(systemName: buttonIconName)
-                    }
-                    Text(verbatim: buttonTitle)
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .disabled(!presentation.allowsButtonAction)
-            .accessibilityLabel(Text(verbatim: switchAccessibilityLabel))
-            .accessibilityHint(Text(verbatim: switchAccessibilityHint))
-
-            if let notice = audioInputStatusNotice {
-                Label {
-                    Text(verbatim: notice)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                }
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .accessibilityLabel(Text(verbatim: notice))
-            }
-        }
-    }
-
-    private var audioInputStatusNotice: String? {
-        if let notice = state.audioInputNotice { return notice }
-        switch presentation {
-        case .currentInputInUse:
-            return localized(
-                "The microphone is being used by another app. Stop recording before switching."
-            )
-        case .currentInputActivityUnknown:
-            return localized(
-                "Couldn’t confirm whether the current microphone is in use. Switching is paused for safety."
-            )
-        case .currentInputReconnecting, .targetReconnecting:
-            return localized(
-                "The input device is reconnecting. Switching will be available when it is stable."
-            )
-        case .currentInputUnstable, .targetUnstable:
-            return localized(
-                "This input device has disconnected repeatedly. Switching will resume automatically when the connection is stable."
-            )
-        case .targetUnavailable:
-            return localized("The selected input device is no longer available.")
-        case .needsConfiguration, .switching, .cooldown, .ready:
-            return nil
-        }
-    }
-
-    private func performPrimaryAction() {
-        if state.audioInputSwitchNeedsConfiguration {
-            MenuBarExtraPanel.dismiss()
-            state.showSettings()
-        } else {
-            state.switchAudioInput()
-        }
-    }
-
-    private var presentation: AudioInputSwitchPresentation {
-        state.audioInputSwitchPresentation
-    }
-
-    private var buttonIconName: String {
-        switch presentation {
-        case .needsConfiguration:
-            return "gearshape"
-        case .switching, .ready:
-            return "arrow.left.arrow.right"
-        case .cooldown:
-            return "hourglass"
-        case .currentInputInUse:
-            return "mic.fill"
-        case .currentInputActivityUnknown:
-            return "questionmark.circle"
-        case .currentInputReconnecting, .targetReconnecting:
-            return "arrow.clockwise"
-        case .currentInputUnstable, .targetUnstable:
-            return "exclamationmark.triangle.fill"
-        case .targetUnavailable:
-            return "mic.slash"
-        }
-    }
-
-    private var buttonTitle: String {
-        switch presentation {
-        case .needsConfiguration:
-            return localized("Configure Input Switching…")
-        case .switching:
-            return localized("Switching input…")
-        case .cooldown:
-            return localized("Please wait…")
-        case .currentInputInUse:
-            return localized("Microphone in use")
-        case .currentInputActivityUnknown:
-            return localized("Couldn’t confirm microphone status")
-        case .currentInputReconnecting(let name), .targetReconnecting(let name):
-            return L10n.format(
-                "audio.input.switch.reconnecting",
-                defaultValue: "Waiting for %@ to reconnect…",
-                language: state.appLanguage,
-                name
-            )
-        case .currentInputUnstable, .targetUnstable:
-            return localized("Connection unstable — switching paused")
-        case .targetUnavailable(let name):
-            return L10n.format(
-                "audio.input.switch.unavailable",
-                defaultValue: "%@ unavailable",
-                language: state.appLanguage,
-                name
-            )
-        case .ready(let name):
-            return L10n.format(
-                "audio.input.switch.button",
-                defaultValue: "Switch to %@",
-                language: state.appLanguage,
-                name
-            )
-        }
-    }
-
-    private var currentInputAccessibilityLabel: String {
-        L10n.format(
-            "audio.input.current.accessibility",
-            defaultValue: "Current system input: %@",
-            language: state.appLanguage,
-            state.currentAudioInputDisplayName
-        )
-    }
-
-    private var switchAccessibilityLabel: String {
-        guard case .ready(let name) = presentation else { return buttonTitle }
-        return L10n.format(
-            "audio.input.switch.accessibility",
-            defaultValue: "Switch system input to %@",
-            language: state.appLanguage,
-            name
-        )
-    }
-
-    private var switchAccessibilityHint: String {
-        switch presentation {
-        case .currentInputInUse:
-            return localized(
-                "The microphone is being used by another app. Stop recording before switching."
-            )
-        case .currentInputActivityUnknown:
-            return localized(
-                "Couldn’t confirm whether the current microphone is in use. Switching is paused for safety."
-            )
-        case .currentInputReconnecting, .targetReconnecting:
-            return localized(
-                "The input device is reconnecting. Switching will be available when it is stable."
-            )
-        case .currentInputUnstable, .targetUnstable:
-            return localized(
-                "This input device has disconnected repeatedly. Switching will resume automatically when the connection is stable."
-            )
-        case .targetUnavailable:
-            return localized("The selected input device is no longer available.")
-        case .needsConfiguration:
-            return localized(
-                "Choose two different input devices. Offline selections stay saved and become available again when reconnected."
-            )
-        case .switching, .cooldown, .ready:
-            return localized(
-                "Changes the macOS default input. Apps pinned to another microphone may not follow it."
-            )
-        }
-    }
-
-    private func localized(_ value: String) -> String {
-        L10n.string(
-            value,
-            defaultValue: value,
-            language: state.appLanguage
-        )
-    }
-}
-
 // MARK: - Status strip
 
 /// Essential live status: helper health, battery level, and the current display
@@ -931,41 +713,54 @@ private struct AgentStatusStrip: View {
     }
 }
 
-private struct CodexStatusActions: View {
+/// Status of every open agent app plus the shared refresh and emergency
+/// recovery actions. Agents that are closed and have no task are not listed.
+private struct AgentStatusActions: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Codex status")
+            Text("Agent status")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
 
-            VStack(alignment: .leading, spacing: 5) {
-                statusRow(title: "Codex", value: state.codexSoftwareStatusText)
-                statusRow(title: "Task", value: state.codexTaskStatusText)
+            let rows = state.agentStatusRows
+            if !rows.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(rows) { row in
+                        statusRow(row)
+                    }
+                }
+            }
+
+            if let notice = state.agentStatusNoticeText {
+                Text(verbatim: notice)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Button {
-                state.refreshCodexStatus()
+                state.refreshAgentStatus()
             } label: {
                 HStack(spacing: 7) {
-                    if state.isRefreshingCodexStatus {
+                    if state.isRefreshingAgentStatus {
                         ProgressView()
                             .controlSize(.small)
                     } else {
                         Image(systemName: "arrow.clockwise")
                     }
-                    if state.isRefreshingCodexStatus {
+                    if state.isRefreshingAgentStatus {
                         Text("Refreshing…")
                     } else {
-                        Text("Refresh Codex Status")
+                        Text("Refresh Agent Status")
                     }
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
-            .disabled(state.isRefreshingCodexStatus || state.isRestoringNormalSleep)
+            .disabled(state.isRefreshingAgentStatus || state.isRestoringNormalSleep)
 
             if let notice = state.codexCancellationNotice {
                 Label {
@@ -1012,7 +807,7 @@ private struct CodexStatusActions: View {
             }
             .buttonStyle(.bordered)
             .tint(.orange)
-            .disabled(state.isRefreshingCodexStatus || state.isRestoringNormalSleep)
+            .disabled(state.isRefreshingAgentStatus || state.isRestoringNormalSleep)
 
             if let notice = state.normalSleepRestoreStatusText,
                let status = state.normalSleepRestoreStatus {
@@ -1030,17 +825,19 @@ private struct CodexStatusActions: View {
     }
 
     @ViewBuilder
-    private func statusRow(title: LocalizedStringKey, value: String) -> some View {
+    private func statusRow(_ row: AppState.AgentStatusRowPresentation) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
+            Text(verbatim: row.name)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
-            Text(verbatim: value)
+            Text(verbatim: row.status)
                 .font(.caption.weight(.medium))
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
+        .help(row.softwareKindHint.map { "\(row.name) · \($0)" } ?? row.name)
     }
 }
 

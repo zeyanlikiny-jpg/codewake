@@ -145,66 +145,22 @@ final class AppState: ObservableObject {
         }
         return localized(canonical, defaultValue: canonical)
     }
-    /// User-selected A/B system-input devices. Only persistent Core Audio UIDs
-    /// and last-known display names are stored; transient AudioDeviceIDs stay in
-    /// the user-session controller.
-    @Published private(set) var audioInputConfiguration: AudioInputSwitchConfiguration = .empty
-    @Published private(set) var availableAudioInputs: [AudioInputChoice] = []
-    @Published private(set) var currentAudioInputUID: String?
-    @Published private(set) var isSwitchingAudioInput = false
-    @Published private(set) var isAudioInputSwitchCoolingDown = false
-    @Published private var stableCurrentAudioInputDisplayName: String?
-    @Published private var audioInputError: AudioInputDeviceControllerError?
+    /// System sound routing. Input and output are independent: each owns its
+    /// device list, ranking, and manual pick, and neither moves the other.
+    let audioInputRouting = AppState.makeAudioDeviceRouting(.input)
+    let audioOutputRouting = AppState.makeAudioDeviceRouting(.output)
 
-    var audioInputNotice: String? {
-        guard let audioInputError else { return nil }
-        let stateNotice: AudioInputSwitchStateNotice?
-        switch audioInputError {
-        case .inputInUse:
-            stateNotice = .currentInputInUse
-        case .inputActivityUnknown:
-            stateNotice = .currentInputActivityUnknown
-        case .targetUnstable:
-            stateNotice = .targetUnstable
-        case .targetUnavailable:
-            stateNotice = .targetUnavailable
-        case .configurationIncomplete, .switchAlreadyInProgress,
-             .targetBecameUnavailable, .topologyChanged, .refreshFailed,
-             .observationFailed, .setFailed, .confirmationTimedOut:
-            stateNotice = nil
-        }
-        if let stateNotice,
-           !audioInputSwitchPresentation.matches(stateNotice) {
-            return nil
-        }
-
-        let canonical: String
-        switch audioInputError {
-        case .configurationIncomplete, .switchAlreadyInProgress:
-            return nil
-        case .targetUnavailable:
-            canonical = "The selected input device is no longer available."
-        case .targetBecameUnavailable:
-            canonical = "The target input became unavailable before switching."
-        case .targetUnstable:
-            canonical = "The target input is unstable. Try again when it is ready."
-        case .topologyChanged:
-            canonical = "Input devices changed. Please try again."
-        case .inputInUse:
-            canonical = "The microphone is being used by another app. Stop recording before switching."
-        case .inputActivityUnknown:
-            canonical = "Couldn’t confirm whether the current microphone is in use. Switching is paused for safety."
-        case .refreshFailed:
-            canonical = "Couldn’t read the available system input devices."
-        case .observationFailed:
-            canonical = "Couldn’t monitor system input changes. CodeWake will refresh before switching."
-        case .setFailed:
-            canonical = "Couldn’t switch the system input device."
-        case .confirmationTimedOut:
-            canonical = "macOS didn’t confirm the system input change."
-        }
-        return localized(canonical, defaultValue: canonical)
+    private static func makeAudioDeviceRouting(
+        _ direction: AudioDeviceDirection
+    ) -> AudioDeviceRouting {
+        let store = SettingsStore()
+        return AudioDeviceRouting(
+            direction: direction,
+            preferences: store.loadAudioDeviceRoutingPreferences(for: direction),
+            persist: { store.saveAudioDeviceRoutingPreferences($0, for: direction) }
+        )
     }
+
     /// Raw framework/XPC/POSIX detail for internal diagnosis. User-facing text
     /// is always a stable AppPresentationError category instead.
     private var lastDiagnosticError: String?
@@ -281,58 +237,121 @@ final class AppState: ObservableObject {
     @Published private(set) var agentWorkingCount = 0
     @Published private(set) var agentWaitingCount = 0
     @Published private(set) var agentFinishingCount = 0
-    @Published private(set) var isRefreshingCodexStatus = false
-    @Published private(set) var codexProcessPresence: CodexProcessPresence?
+    @Published private(set) var isRefreshingAgentStatus = false
+    /// Open agent apps from the latest complete process scan; nil until the
+    /// first scan finishes.
+    @Published private(set) var agentSoftwarePresence: AgentSoftwarePresence?
+    /// Agents whose raw lifecycle summary still has an unfinished task. The raw
+    /// summary is used so a closed Codex is not listed merely because its
+    /// validated presentation was downgraded to "unknown".
+    @Published private(set) var agentProvidersWithTasks: Set<AgentProvider> = []
     @Published private(set) var codexTaskSemanticStatus: CodexTaskSemanticStatus?
     @Published private(set) var claudeTaskSemanticStatus: CodexTaskSemanticStatus?
     @Published private(set) var antigravityTaskSemanticStatus: CodexTaskSemanticStatus?
     @Published private(set) var paseoTaskSemanticStatus: CodexTaskSemanticStatus?
 
-    var codexSoftwareStatusText: String {
-        let keyAndDefault: (String, String)
-        switch codexProcessPresence {
-        case .desktopOnly?:
-            keyAndDefault = ("codex.software.desktop_open", "Desktop app open")
-        case .cliOnly?:
-            keyAndDefault = ("codex.software.cli_open", "CLI open")
-        case .both?:
-            keyAndDefault = ("codex.software.both_open", "Desktop app and CLI open")
-        case .notDetected?:
-            keyAndDefault = ("codex.software.not_detected", "Not detected")
-        case .scanFailed?:
-            keyAndDefault = ("codex.software.detection_failed", "Unable to detect")
-        case nil:
-            keyAndDefault = ("codex.software.not_checked", "Not checked")
-        }
-        return localized(keyAndDefault.0, defaultValue: keyAndDefault.1)
+    struct AgentStatusRowPresentation: Identifiable, Equatable {
+        let provider: AgentProvider
+        let status: String
+        /// Desktop app / command line, shown on hover only.
+        let softwareKindHint: String?
+
+        var id: AgentProvider { provider }
+        var name: String { provider.displayName }
     }
 
-    var codexTaskStatusText: String {
-        guard let codexTaskSemanticStatus else {
-            return localized("codex.task.unknown", defaultValue: "Status unknown")
+    /// One row per agent that is open or still has an unfinished task.
+    var agentStatusRows: [AgentStatusRowPresentation] {
+        listedAgentProviders.map { provider in
+            AgentStatusRowPresentation(
+                provider: provider,
+                status: agentTaskStatusText(taskSemanticStatus(for: provider)),
+                softwareKindHint: agentSoftwareKindHint(for: provider)
+            )
         }
-        switch codexTaskSemanticStatus {
-        case .working(let details):
-            return codexTaskDetailsText(details)
-        case .waiting(let details):
-            return codexTaskDetailsText(details)
-        case .finishing(let details):
-            return codexTaskDetailsText(details)
+    }
+
+    var agentStatusNoticeText: String? {
+        switch AgentStatusSection.notice(
+            presence: agentSoftwarePresence,
+            listedProviders: listedAgentProviders
+        ) {
+        case .notChecked?:
+            return localized(
+                "agent.status.not_checked",
+                defaultValue: "Agent apps not checked yet"
+            )
+        case .noneOpen?:
+            return localized(
+                "agent.status.none_open",
+                defaultValue: "No open agent apps detected"
+            )
+        case .scanFailed?:
+            return localized(
+                "agent.status.scan_failed",
+                defaultValue: "Unable to detect agent apps. Try refreshing later."
+            )
+        case nil:
+            return nil
+        }
+    }
+
+    private var listedAgentProviders: [AgentProvider] {
+        AgentStatusSection.providers(
+            presence: agentSoftwarePresence,
+            providersWithTasks: agentProvidersWithTasks
+        )
+    }
+
+    private func taskSemanticStatus(for provider: AgentProvider) -> CodexTaskSemanticStatus? {
+        switch provider {
+        case .codex: return codexTaskSemanticStatus
+        case .claudeCode: return claudeTaskSemanticStatus
+        case .antigravity: return antigravityTaskSemanticStatus
+        case .paseo: return paseoTaskSemanticStatus
+        case .cursor: return nil
+        }
+    }
+
+    private func agentSoftwareKindHint(for provider: AgentProvider) -> String? {
+        let kinds = agentSoftwarePresence?.softwareKinds(for: provider) ?? []
+        switch (kinds.contains(.desktopApp), kinds.contains(.commandLine)) {
+        case (true, true):
+            return localized(
+                "agent.software.desktop_and_command_line",
+                defaultValue: "Desktop app + command line"
+            )
+        case (true, false):
+            return localized("agent.software.desktop", defaultValue: "Desktop app")
+        case (false, true):
+            return localized("agent.software.command_line", defaultValue: "Command line")
+        case (false, false):
+            return nil
+        }
+    }
+
+    private func agentTaskStatusText(_ status: CodexTaskSemanticStatus?) -> String {
+        guard let status else {
+            return localized("agent.task.unknown", defaultValue: "Status unknown")
+        }
+        switch status {
+        case .working(let details), .waiting(let details), .finishing(let details):
+            return agentTaskDetailsText(details)
         case .idle:
-            return localized("codex.task.idle", defaultValue: "No active task")
+            return localized("agent.task.idle", defaultValue: "Idle")
         case .unknown:
-            return localized("codex.task.unknown", defaultValue: "Status unknown")
+            return localized("agent.task.unknown", defaultValue: "Status unknown")
         }
     }
 
     /// Preserve every root-task bucket in mixed states. The semantic reducer's
     /// leading case is only a priority for presentation order; it must not hide
     /// a second task that is waiting or still confirming completion.
-    private func codexTaskDetailsText(_ details: CodexTaskSemanticDetails) -> String {
+    private func agentTaskDetailsText(_ details: CodexTaskSemanticDetails) -> String {
         var parts: [String] = []
         if details.workingCount > 0 {
             parts.append(L10n.format(
-                "codex.task.working",
+                "agent.task.working",
                 defaultValue: "Working (%d)",
                 language: appLanguage,
                 details.workingCount
@@ -343,17 +362,17 @@ final class AppState: ObservableObject {
             switch details.waitingReason {
             case .planConfirmation:
                 keyAndDefault = (
-                    "codex.task.waiting.plan",
+                    "agent.task.waiting.plan",
                     "Waiting for plan confirmation (%d)"
                 )
             case .permission:
                 keyAndDefault = (
-                    "codex.task.waiting.permission",
+                    "agent.task.waiting.permission",
                     "Waiting for permission (%d)"
                 )
             case .userInput, .unknown, nil:
                 keyAndDefault = (
-                    "codex.task.waiting.input",
+                    "agent.task.waiting.input",
                     "Waiting for input (%d)"
                 )
             }
@@ -366,7 +385,7 @@ final class AppState: ObservableObject {
         }
         if details.finishingCount > 0 {
             parts.append(L10n.format(
-                "codex.task.finishing",
+                "agent.task.finishing",
                 defaultValue: "Confirming completion (%d)",
                 language: appLanguage,
                 details.finishingCount
@@ -374,14 +393,14 @@ final class AppState: ObservableObject {
         }
         if details.unknownCount > 0 {
             parts.append(L10n.format(
-                "codex.task.unknown_count",
+                "agent.task.unknown_count",
                 defaultValue: "Unknown (%d)",
                 language: appLanguage,
                 details.unknownCount
             ))
         }
         return parts.isEmpty
-            ? localized("codex.task.unknown", defaultValue: "Status unknown")
+            ? localized("agent.task.unknown", defaultValue: "Status unknown")
             : parts.joined(separator: " · ")
     }
     @Published private var agentStatusTextCanonical = "No AI session"
@@ -544,14 +563,6 @@ final class AppState: ObservableObject {
     private var displayTopologyCancellable: AnyCancellable?
     private var builtInDisplayBlackoutCapability: DisplayBlackoutCapability =
         .brightnessUnavailable
-    private let audioInputController = AudioInputDeviceController()
-    private var audioInputCancellables = Set<AnyCancellable>()
-    private var audioInputSwitchGate = AudioInputSwitchRequestGate()
-    private var audioInputSwitchRequestActive = false
-    private var audioInputControllerIsSwitching = false
-    private var audioInputSwitchTask: Task<Void, Never>?
-    private var audioInputCooldownTask: Task<Void, Never>?
-    private var audioInputCooldownGeneration: UInt64?
     // Renew from the same 30-second cadence as the durable Helper lease. The
     // controller still enforces its own edge/backoff rules, while disabling its
     // private timer lets AppState surface renewal failures immediately.
@@ -715,7 +726,6 @@ final class AppState: ObservableObject {
         settings = store.load()
         aiSettings = store.loadAIAutomationSettings()
         keepDisplayAwakeDuringActivity = store.loadKeepDisplayAwakeDuringActivity()
-        audioInputConfiguration = store.loadAudioInputSwitchConfiguration()
         integrationObservations = store.loadAgentIntegrationObservations(
             bridgeSchemaVersion: HookBridgePayload.currentSchemaVersion
         )
@@ -748,38 +758,6 @@ final class AppState: ObservableObject {
         autoOffMinutes = store.loadAutoOffMinutes()
         onboardingComplete = store.loadOnboardingComplete()
         launchAtLogin = loginItem.isEnabled
-        audioInputController.$availableInputs
-            .removeDuplicates()
-            .sink { [weak self] inputs in
-                guard let self else { return }
-                self.availableAudioInputs = inputs
-                self.refreshAudioInputLastKnownNames()
-                self.refreshCurrentAudioInputDisplayName()
-            }
-            .store(in: &audioInputCancellables)
-        audioInputController.$defaultInputUID
-            .removeDuplicates()
-            .sink { [weak self] uid in
-                guard let self else { return }
-                self.currentAudioInputUID = uid
-                self.refreshCurrentAudioInputDisplayName()
-            }
-            .store(in: &audioInputCancellables)
-        audioInputController.$isSwitching
-            .removeDuplicates()
-            .sink { [weak self] switching in
-                guard let self else { return }
-                self.audioInputControllerIsSwitching = switching
-                self.publishAudioInputSwitchingState()
-            }
-            .store(in: &audioInputCancellables)
-        audioInputController.$lastError
-            .removeDuplicates()
-            .sink { [weak self] error in
-                self?.audioInputError = error
-            }
-            .store(in: &audioInputCancellables)
-        audioInputController.refresh()
         // Bind the hook socket before synchronous pmset/battery probes. The
         // bridge has a strict one-second launch budget, so cold-start lifecycle
         // events must not wait behind power-state inspection.
@@ -839,7 +817,7 @@ final class AppState: ObservableObject {
                 // helper unusable→usable transition.
                 self?.refreshState()
                 self?.refreshDisplayState()
-                self?.refreshAudioInputs()
+                self?.refreshAudioDevices()
                 self?.startAgentEventServer()
                 self?.refreshIntegrationHealth()
                 self?.schedulePeriodicCodexCancellationScan()
@@ -908,8 +886,6 @@ final class AppState: ObservableObject {
     }
 
     deinit {
-        audioInputSwitchTask?.cancel()
-        audioInputCooldownTask?.cancel()
         if let didBecomeActiveObserver {
             NotificationCenter.default.removeObserver(didBecomeActiveObserver)
         }
@@ -996,301 +972,11 @@ final class AppState: ObservableObject {
         reconcileDisplayAwake(now: Date())
     }
 
-    // MARK: System audio input
+    // MARK: System sound devices
 
-    var currentAudioInputDisplayName: String {
-        stableCurrentAudioInputDisplayName
-            ?? localized("No system input", defaultValue: "No system input")
-    }
-
-    var audioInputSwitchNeedsConfiguration: Bool {
-        let configuration = audioInputConfiguration.sanitized()
-        return configuration.primary == nil || configuration.secondary == nil
-    }
-
-    var audioInputSwitchTargetDisplayName: String {
-        guard let route = currentAudioInputSwitchRoute else {
-            return localized("No system input", defaultValue: "No system input")
-        }
-        return audioInputController.choice(for: route.target).displayName
-    }
-
-    var audioInputSwitchPresentation: AudioInputSwitchPresentation {
-        if isSwitchingAudioInput { return .switching }
-        if isAudioInputSwitchCoolingDown { return .cooldown }
-        if audioInputSwitchNeedsConfiguration { return .needsConfiguration }
-
-        guard let currentAudioInputUID,
-              let current = availableAudioInputs.first(where: {
-                  $0.uid == currentAudioInputUID
-              }) else {
-            return .currentInputActivityUnknown
-        }
-        let currentStability: AudioInputSwitchObservedStability
-        switch current.stability {
-        case .stable:
-            currentStability = .stable
-        case .reconnecting:
-            currentStability = .reconnecting
-        case .unstable:
-            currentStability = .unstable
-        }
-        if let blockingState = AudioInputSwitchPresentation.blockingCurrentInputState(
-            displayName: current.displayName,
-            stability: currentStability,
-            observationIsTrustworthy: audioInputError != .refreshFailed,
-            isAvailable: current.isAvailable,
-            isRunningSomewhere: current.isRunningSomewhere
-        ) {
-            return blockingState
-        }
-
-        guard let route = currentAudioInputSwitchRoute else {
-            return .targetUnavailable(audioInputSwitchTargetDisplayName)
-        }
-        let target = audioInputController.choice(for: route.target)
-        switch target.stability {
-        case .stable:
-            break
-        case .reconnecting:
-            return .targetReconnecting(target.displayName)
-        case .unstable:
-            return .targetUnstable
-        }
-        guard target.isAvailable, target.isSwitchEligible else {
-            return .targetUnavailable(target.displayName)
-        }
-        return .ready(target.displayName)
-    }
-
-    var audioInputSwitchCanExecute: Bool {
-        if case .ready = audioInputSwitchPresentation { return true }
-        return false
-    }
-
-    /// Online inputs plus either slot's retained offline selection. The device
-    /// already used by the other slot is excluded, so the settings UI cannot
-    /// create an ambiguous A/A configuration.
-    func audioInputChoices(for slot: AudioInputSlot) -> [AudioInputChoice] {
-        let retained = [
-            audioInputConfiguration.primary,
-            audioInputConfiguration.secondary
-        ].compactMap { $0 }
-        let otherUID: String?
-        switch slot {
-        case .primary:
-            otherUID = audioInputConfiguration.secondary?.uid
-        case .secondary:
-            otherUID = audioInputConfiguration.primary?.uid
-        }
-        return audioInputController.choices(retaining: retained).filter { choice in
-            choice.uid != otherUID
-        }
-    }
-
-    func setAudioInput(slot: AudioInputSlot, uid: String?) {
-        guard !isSwitchingAudioInput else { return }
-        let cleanUID = uid?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let selectedUID = cleanUID?.isEmpty == false ? cleanUID : nil
-
-        let otherUID: String?
-        switch slot {
-        case .primary:
-            otherUID = audioInputConfiguration.secondary?.uid
-        case .secondary:
-            otherUID = audioInputConfiguration.primary?.uid
-        }
-        guard selectedUID == nil || selectedUID != otherUID else { return }
-
-        let selection: AudioInputSelection?
-        if let selectedUID {
-            let retained = [
-                audioInputConfiguration.primary,
-                audioInputConfiguration.secondary
-            ].compactMap { $0 }
-            guard let choice = audioInputController
-                .choices(retaining: retained)
-                .first(where: { $0.uid == selectedUID }) else { return }
-            selection = AudioInputSelection(
-                uid: choice.uid,
-                lastKnownName: choice.displayName
-            )
-        } else {
-            selection = nil
-        }
-
-        var configuration = audioInputConfiguration
-        switch slot {
-        case .primary:
-            configuration.primary = selection
-        case .secondary:
-            configuration.secondary = selection
-        }
-        configuration = configuration.sanitized()
-        guard configuration != audioInputConfiguration else { return }
-        audioInputConfiguration = configuration
-        store.saveAudioInputSwitchConfiguration(configuration)
-        refreshAudioInputs()
-    }
-
-    func refreshAudioInputs() {
-        audioInputController.refresh()
-    }
-
-    func switchAudioInput() {
-        guard !audioInputSwitchNeedsConfiguration else {
-            showSettings()
-            return
-        }
-        guard case .ready = audioInputSwitchPresentation,
-              let route = currentAudioInputSwitchRoute else { return }
-
-        let acceptedAt = ProcessInfo.processInfo.systemUptime
-        guard let token = audioInputSwitchGate.begin(at: acceptedAt) else { return }
-        let expectedTopologyGeneration = audioInputController.topologyGeneration
-
-        audioInputCooldownTask?.cancel()
-        audioInputCooldownTask = nil
-        audioInputCooldownGeneration = nil
-        isAudioInputSwitchCoolingDown = false
-        audioInputSwitchRequestActive = true
-        publishAudioInputSwitchingState()
-
-        audioInputSwitchTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            let completedRoute: AudioInputSwitchRoute?
-            do {
-                completedRoute = try await self.audioInputController.switchInput(
-                    route: route,
-                    expectedTopologyGeneration: expectedTopologyGeneration
-                )
-                self.refreshAudioInputLastKnownNames()
-            } catch {
-                // The controller publishes a stable error category. Keeping the
-                // failure in that dedicated channel prevents audio diagnostics
-                // from overwriting sleep, Helper, or Agent notices.
-                completedRoute = nil
-            }
-
-            let remainingProgress = self.audioInputSwitchGate.remainingProgressDuration(
-                for: token,
-                at: ProcessInfo.processInfo.systemUptime
-            )
-            if remainingProgress > 0 {
-                let nanoseconds = UInt64(remainingProgress * 1_000_000_000)
-                try? await Task.sleep(nanoseconds: nanoseconds)
-            }
-            self.finishAudioInputSwitch(token: token, completedRoute: completedRoute)
-        }
-    }
-
-    private func finishAudioInputSwitch(
-        token: AudioInputSwitchRequestGate.Token,
-        completedRoute _: AudioInputSwitchRoute?
-    ) {
-        guard audioInputSwitchGate.finish(token) else { return }
-        let remainingCooldown = audioInputSwitchGate.remainingSuppressionDuration(
-            at: ProcessInfo.processInfo.systemUptime
-        )
-
-        audioInputSwitchTask = nil
-        isAudioInputSwitchCoolingDown = remainingCooldown > 0
-        audioInputSwitchRequestActive = false
-        publishAudioInputSwitchingState()
-        refreshCurrentAudioInputDisplayName()
-
-        guard remainingCooldown > 0 else {
-            audioInputCooldownGeneration = nil
-            return
-        }
-
-        audioInputCooldownGeneration = token.generation
-        audioInputCooldownTask = Task { @MainActor [weak self] in
-            let nanoseconds = UInt64(remainingCooldown * 1_000_000_000)
-            do {
-                try await Task.sleep(nanoseconds: nanoseconds)
-            } catch {
-                return
-            }
-            guard let self,
-                  self.audioInputCooldownGeneration == token.generation else { return }
-            self.audioInputCooldownGeneration = nil
-            self.audioInputCooldownTask = nil
-            self.isAudioInputSwitchCoolingDown = false
-        }
-    }
-
-    private func publishAudioInputSwitchingState() {
-        let switching = audioInputSwitchRequestActive || audioInputControllerIsSwitching
-        guard isSwitchingAudioInput != switching else { return }
-        isSwitchingAudioInput = switching
-    }
-
-    private func refreshCurrentAudioInputDisplayName() {
-        // Freeze the source name for the complete request. Core Audio can publish
-        // the new default and device-list changes in separate callbacks; exposing
-        // those intermediate snapshots makes the current-name row visibly flash.
-        guard !audioInputSwitchRequestActive else { return }
-
-        guard let currentAudioInputUID else {
-            stableCurrentAudioInputDisplayName = nil
-            return
-        }
-        if let live = availableAudioInputs.first(where: {
-            $0.uid == currentAudioInputUID
-        }) {
-            stableCurrentAudioInputDisplayName = live.displayName
-            return
-        }
-        if let primary = audioInputConfiguration.primary,
-           primary.uid == currentAudioInputUID {
-            stableCurrentAudioInputDisplayName = audioInputController
-                .choice(for: primary)
-                .displayName
-            return
-        }
-        if let secondary = audioInputConfiguration.secondary,
-           secondary.uid == currentAudioInputUID {
-            stableCurrentAudioInputDisplayName = audioInputController
-                .choice(for: secondary)
-                .displayName
-            return
-        }
-        stableCurrentAudioInputDisplayName = nil
-    }
-
-    private var currentAudioInputSwitchRoute: AudioInputSwitchRoute? {
-        AudioInputSwitchRouter.route(
-            configuration: audioInputConfiguration,
-            currentUID: currentAudioInputUID,
-            availableUIDs: Set(
-                availableAudioInputs.lazy.filter(\.isAvailable).map(\.uid)
-            )
-        )
-    }
-
-    private func refreshAudioInputLastKnownNames() {
-        var configuration = audioInputConfiguration
-        var changed = false
-
-        func refreshed(_ selection: AudioInputSelection?) -> AudioInputSelection? {
-            guard var selection,
-                  let live = availableAudioInputs.first(where: {
-                      $0.uid == selection.uid && $0.isAvailable
-                  }) else { return selection }
-            if selection.lastKnownName != live.displayName {
-                selection.lastKnownName = live.displayName
-                changed = true
-            }
-            return selection
-        }
-
-        configuration.primary = refreshed(configuration.primary)
-        configuration.secondary = refreshed(configuration.secondary)
-        guard changed else { return }
-        configuration = configuration.sanitized()
-        audioInputConfiguration = configuration
-        store.saveAudioInputSwitchConfiguration(configuration)
+    func refreshAudioDevices() {
+        audioInputRouting.refresh()
+        audioOutputRouting.refresh()
     }
 
     func updateSettings(_ new: SafetySettings) {
@@ -2346,12 +2032,13 @@ final class AppState: ObservableObject {
         }
     }
 
-    /// User-facing refresh keeps product presence and lifecycle semantics
+    /// User-facing refresh of every observable agent (Codex, Claude Code,
+    /// Antigravity, Paseo). It keeps product presence and lifecycle semantics
     /// separate. libproc runs off the main actor; only the resulting value types
     /// are applied back to the state machine and UI.
-    func refreshCodexStatus() {
-        guard !isRefreshingCodexStatus, !isRestoringNormalSleep else { return }
-        isRefreshingCodexStatus = true
+    func refreshAgentStatus() {
+        guard !isRefreshingAgentStatus, !isRestoringNormalSleep else { return }
+        isRefreshingAgentStatus = true
         let generation = agentProcessScanGate.begin()
         // The helper-recovery gate owns its own final cancellation scan before
         // merging pending state. Avoid a second observer call that could mark a
@@ -2383,7 +2070,7 @@ final class AppState: ObservableObject {
                 self.refreshIntegrationHealth()
                 self.updateCodexTaskSemanticStatus(now: now)
                 self.refreshState()
-                self.isRefreshingCodexStatus = false
+                self.isRefreshingAgentStatus = false
             }
         }
     }
@@ -2393,7 +2080,7 @@ final class AppState: ObservableObject {
         // supersede any older periodic scan, and do not let the next timer tick
         // immediately make the manual result stale behind an already-stopped
         // progress indicator.
-        guard !isRefreshingCodexStatus else { return }
+        guard !isRefreshingAgentStatus else { return }
         let generation = agentProcessScanGate.begin()
         DispatchQueue.global(qos: .utility).async {
             let scan = AgentProcessMonitor.scan()
@@ -2418,7 +2105,7 @@ final class AppState: ObservableObject {
             // Failed enumeration is unknown, never manufactured exit. Preserve
             // prior snapshots/associations, but revoke the evidence needed for a
             // definitive "No active task" presentation.
-            codexProcessPresence = .scanFailed
+            agentSoftwarePresence = .scanFailed
             latestScannedCodexProcessIdentities = nil
             reconcileAgentWake(now: now)
             return
@@ -2498,19 +2185,14 @@ final class AppState: ObservableObject {
             $0.executionSurface.provider == .codex
         }
         let codexIdentities = Set(codexSnapshots.map(\.identity))
-        codexProcessPresence = CodexProcessPresence(snapshots: Array(codexSnapshots))
+        agentSoftwarePresence = AgentSoftwarePresence(snapshots: Array(retained.values))
         latestScannedCodexProcessIdentities = codexIdentities
         codexLifecycleObservedProcessIdentities.formIntersection(codexIdentities)
         reconcileAgentWake(now: now)
     }
 
     private func processProvider(_ snapshot: AgentProcessSnapshot) -> AgentProvider? {
-        switch snapshot.executionSurface.provider {
-        case .codex: return .codex
-        case .claude: return .claudeCode
-        case .paseo: return .paseo
-        case .antigravity: return .antigravity
-        }
+        snapshot.executionSurface.agentProvider
     }
 
     private func recordObservedIntegration(
@@ -2902,6 +2584,20 @@ final class AppState: ObservableObject {
         )
         if paseoSummary != paseoTaskSemanticStatus {
             paseoTaskSemanticStatus = paseoSummary
+        }
+        let providersWithTasks = Set(
+            [
+                (AgentProvider.codex, summarized),
+                (.claudeCode, claudeSummary),
+                (.antigravity, antigravitySummary),
+                (.paseo, paseoSummary)
+            ].compactMap { provider, summary -> AgentProvider? in
+                if case .idle = summary { return nil }
+                return provider
+            }
+        )
+        if providersWithTasks != agentProvidersWithTasks {
+            agentProvidersWithTasks = providersWithTasks
         }
         let summarizedIsIdle: Bool
         if case .idle = summarized {

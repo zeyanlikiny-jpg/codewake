@@ -81,7 +81,10 @@ public struct SettingsStore {
         static let appLanguage = "appLanguage"
         static let menuPopoverHeightMode = "menuPopoverHeightMode"
         static let keepDisplayAwakeDuringActivity = "keepDisplayAwakeDuringActivity"
-        static let audioInputSwitchConfiguration = "audioInputSwitchConfiguration"
+        static let audioInputRouting = "audioInputRoutingPreferences"
+        static let audioOutputRouting = "audioOutputRoutingPreferences"
+        /// The retired two-slot A/B input switch. Read once for migration.
+        static let legacyAudioInputSwitch = "audioInputSwitchConfiguration"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -194,37 +197,84 @@ public struct SettingsStore {
         defaults.set(enabled, forKey: Key.keepDisplayAwakeDuringActivity)
     }
 
-    /// The two user-selected system-input devices used by the menu's one-click
-    /// switch. Core Audio object IDs are intentionally never persisted: only
-    /// opaque device UIDs and last-known display names survive a relaunch or a
-    /// temporary USB/Continuity disconnect.
-    public func loadAudioInputSwitchConfiguration() -> AudioInputSwitchConfiguration {
-        guard let data = defaults.data(forKey: Key.audioInputSwitchConfiguration),
-              data.count <= 8 * 1024,
-              let stored = try? JSONDecoder().decode(
-                  AudioInputSwitchConfiguration.self,
-                  from: data
-              ) else {
-            return .empty
+    private static let audioRoutingSizeLimit = 16 * 1024
+
+    private static func audioRoutingKey(for direction: AudioDeviceDirection) -> String {
+        switch direction {
+        case .input: return Key.audioInputRouting
+        case .output: return Key.audioOutputRouting
         }
-        return stored.sanitized()
     }
 
-    public func saveAudioInputSwitchConfiguration(
-        _ configuration: AudioInputSwitchConfiguration
+    /// The ranked devices, automatic-selection switch, and manual pin for one
+    /// direction of sound routing. Core Audio object IDs are intentionally
+    /// never persisted: only opaque device UIDs and last-known display names
+    /// survive a relaunch or a temporary disconnect.
+    public func loadAudioDeviceRoutingPreferences(
+        for direction: AudioDeviceDirection
+    ) -> AudioDeviceRoutingPreferences {
+        if let data = defaults.data(forKey: Self.audioRoutingKey(for: direction)) {
+            guard data.count <= Self.audioRoutingSizeLimit,
+                  let stored = try? JSONDecoder().decode(
+                      AudioDeviceRoutingPreferences.self,
+                      from: data
+                  ) else {
+                return .defaults(for: direction)
+            }
+            return stored.sanitized()
+        }
+        guard direction == .input,
+              let migrated = migrateLegacyAudioInputSwitch() else {
+            return .defaults(for: direction)
+        }
+        return migrated
+    }
+
+    public func saveAudioDeviceRoutingPreferences(
+        _ preferences: AudioDeviceRoutingPreferences,
+        for direction: AudioDeviceDirection
     ) {
-        let sanitized = configuration.sanitized()
-        guard sanitized != .empty else {
-            defaults.removeObject(forKey: Key.audioInputSwitchConfiguration)
+        let key = Self.audioRoutingKey(for: direction)
+        let sanitized = preferences.sanitized()
+        guard sanitized != .defaults(for: direction) else {
+            defaults.removeObject(forKey: key)
             return
         }
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         guard let data = try? encoder.encode(sanitized),
-              data.count <= 8 * 1024 else { return }
-        guard defaults.data(forKey: Key.audioInputSwitchConfiguration) != data else { return }
-        defaults.set(data, forKey: Key.audioInputSwitchConfiguration)
+              data.count <= Self.audioRoutingSizeLimit else { return }
+        guard defaults.data(forKey: key) != data else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    private struct LegacyAudioInputSwitch: Decodable {
+        var primary: AudioDeviceSelection?
+        var secondary: AudioDeviceSelection?
+    }
+
+    /// Input A and Input B of the retired switch become ranks one and two. The
+    /// old value is removed either way so a corrupt entry is not retried on
+    /// every launch.
+    private func migrateLegacyAudioInputSwitch() -> AudioDeviceRoutingPreferences? {
+        guard let data = defaults.data(forKey: Key.legacyAudioInputSwitch) else {
+            return nil
+        }
+        defaults.removeObject(forKey: Key.legacyAudioInputSwitch)
+        guard data.count <= Self.audioRoutingSizeLimit,
+              let legacy = try? JSONDecoder().decode(
+                  LegacyAudioInputSwitch.self,
+                  from: data
+              ) else { return nil }
+
+        let migrated = AudioDeviceRoutingPreferences(
+            priority: [legacy.primary, legacy.secondary].compactMap { $0 },
+            followsPriority: true
+        ).sanitized()
+        guard !migrated.priority.isEmpty else { return nil }
+        saveAudioDeviceRoutingPreferences(migrated, for: .input)
+        return migrated
     }
 
     /// The app build (`CFBundleVersion`) for which the privileged helper was last

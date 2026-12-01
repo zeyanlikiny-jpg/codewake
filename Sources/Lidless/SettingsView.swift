@@ -47,18 +47,8 @@ struct SettingsView: View {
                 Button("Show Setup Guide…") { state.showOnboarding() }
             }
 
-            Section("Input switching") {
-                audioInputPicker(title: "Input A", slot: .primary)
-                audioInputPicker(title: "Input B", slot: .secondary)
-
-                Text("Choose two different input devices. Offline selections stay saved and become available again when reconnected.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-
-                Text("CodeWake changes only the macOS default input. Apps that use a fixed microphone may not follow it.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+            SoundDevicePrioritySection(routing: state.audioInputRouting)
+            SoundDevicePrioritySection(routing: state.audioOutputRouting)
 
             Section("AI agents") {
                 Toggle("Automatically keep awake for AI work", isOn: Binding(
@@ -243,53 +233,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: Self.preferredSize.width, height: Self.preferredSize.height)
         .environment(\.locale, state.appLanguage.locale)
-        .onAppear { state.refreshAudioInputs() }
-    }
-
-    @ViewBuilder
-    private func audioInputPicker(
-        title: LocalizedStringKey,
-        slot: AudioInputSlot
-    ) -> some View {
-        Picker(selection: Binding(
-            get: { selectedAudioInputUID(for: slot) },
-            set: { uid in
-                state.setAudioInput(slot: slot, uid: uid.isEmpty ? nil : uid)
-            }
-        )) {
-            Text("Choose an input…")
-                .tag("")
-            ForEach(state.audioInputChoices(for: slot), id: \.uid) { choice in
-                Text(verbatim: audioInputChoiceLabel(choice))
-                    .tag(choice.uid)
-                    .disabled(!choice.isAvailable)
-            }
-        } label: {
-            Text(title)
-        }
-        .accessibilityHint(
-            "Choose a different device for each slot. Unavailable inputs stay saved until they reconnect."
-        )
-        .disabled(state.isSwitchingAudioInput)
-    }
-
-    private func selectedAudioInputUID(for slot: AudioInputSlot) -> String {
-        switch slot {
-        case .primary:
-            return state.audioInputConfiguration.primary?.uid ?? ""
-        case .secondary:
-            return state.audioInputConfiguration.secondary?.uid ?? ""
-        }
-    }
-
-    private func audioInputChoiceLabel(_ choice: AudioInputChoice) -> String {
-        guard !choice.isAvailable else { return choice.displayName }
-        return L10n.format(
-            "audio.input.choice.unavailable",
-            defaultValue: "%@ (Unavailable)",
-            language: state.appLanguage,
-            choice.displayName
-        )
+        .onAppear { state.refreshAudioDevices() }
     }
 
     private func integrationObservation(_ title: String, observed: Bool) -> some View {

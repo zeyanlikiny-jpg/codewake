@@ -3,77 +3,81 @@ import CoreAudio
 import Foundation
 import OSLog
 
-enum AudioInputDeviceStability: String, Equatable, Sendable {
+enum AudioDeviceStability: String, Equatable, Sendable {
     case stable
     case reconnecting
     case unstable
 }
 
-struct AudioInputChoice: Identifiable, Equatable, Sendable {
+struct AudioDeviceChoice: Identifiable, Equatable, Sendable {
     let uid: String
     let displayName: String
     let isAvailable: Bool
-    let stability: AudioInputDeviceStability
-    let isRunningSomewhere: Bool?
+    let stability: AudioDeviceStability
 
     init(
         uid: String,
         displayName: String,
         isAvailable: Bool,
-        stability: AudioInputDeviceStability = .stable,
-        isRunningSomewhere: Bool? = false
+        stability: AudioDeviceStability = .stable
     ) {
         self.uid = uid
         self.displayName = displayName
         self.isAvailable = isAvailable
         self.stability = stability
-        self.isRunningSomewhere = isRunningSomewhere
     }
 
     var id: String { uid }
-    var isSwitchEligible: Bool { isAvailable && stability == .stable }
 }
 
-enum AudioInputDeviceControllerError: Error, Equatable {
-    case configurationIncomplete
+enum AudioDeviceControllerError: Error, Equatable {
     case switchAlreadyInProgress
-    case targetUnavailable(AudioInputSlot)
-    case targetBecameUnavailable(AudioInputSlot)
-    case targetUnstable(AudioInputSlot)
+    case targetUnavailable
+    case targetBecameUnavailable
+    case targetUnstable
     case topologyChanged
-    case inputInUse
-    case inputActivityUnknown
     case refreshFailed
     case setFailed
-    case confirmationTimedOut(AudioInputSlot)
+    case confirmationTimedOut
     case observationFailed
+
+    /// Whether this describes one selection attempt rather than the standing
+    /// health of device reading and observation.
+    var isSelectionFailure: Bool {
+        switch self {
+        case .switchAlreadyInProgress, .targetUnavailable,
+             .targetBecameUnavailable, .targetUnstable, .topologyChanged,
+             .setFailed, .confirmationTimedOut:
+            return true
+        case .refreshFailed, .observationFailed:
+            return false
+        }
+    }
 }
 
-struct AudioInputDeviceSnapshot: Equatable, Sendable {
+struct AudioDeviceSnapshot: Equatable, Sendable {
     /// HAL object IDs are transient and valid only in the sampled generation.
     let objectID: UInt32
     let uid: String
     let displayName: String
     let transportType: UInt32
-    let hasInput: Bool
+    let hasStreams: Bool
     let isAlive: Bool
-    let canBeDefaultInput: Bool
+    let canBeDefault: Bool
     let isHidden: Bool
-    /// `nil` means Core Audio could not prove whether the device is running.
-    let isRunningSomewhere: Bool?
 }
 
-struct AudioInputTopologySample: Equatable, Sendable {
-    let devices: [AudioInputDeviceSnapshot]
-    let defaultInputUID: String?
+struct AudioDeviceTopologySample: Equatable, Sendable {
+    let devices: [AudioDeviceSnapshot]
+    let defaultUID: String?
 }
 
-enum AudioInputSystemEvent: Hashable, Sendable {
+enum AudioDeviceSystemEvent: Hashable, Sendable {
     case devicesChanged
-    case defaultInputChanged
+    case defaultChanged
 }
 
-final class AudioInputObservation {
+final class AudioDeviceObservation {
     private var cancellation: (() -> Void)?
 
     init(cancellation: @escaping () -> Void) {
@@ -90,26 +94,34 @@ final class AudioInputObservation {
 
 /// The setter is bound to one transient object ID and verifies its UID before
 /// writing. A re-enumerated device is never selected by an implicit remap.
-struct AudioInputDeviceClient {
-    let readTopology: () throws -> AudioInputTopologySample
-    let setDefaultInput: (_ objectID: UInt32, _ expectedUID: String) throws -> Void
-    let observeChanges: (@escaping (AudioInputSystemEvent) -> Void) throws
-        -> AudioInputObservation
+struct AudioDeviceClient {
+    let readTopology: () throws -> AudioDeviceTopologySample
+    let setDefault: (_ objectID: UInt32, _ expectedUID: String) throws -> Void
+    let observeChanges: (@escaping (AudioDeviceSystemEvent) -> Void) throws
+        -> AudioDeviceObservation
 
-    static var system: AudioInputDeviceClient {
-        AudioInputDeviceClient(
-            readTopology: CoreAudioInputSystem.readTopology,
-            setDefaultInput: CoreAudioInputSystem.setDefaultInput,
-            observeChanges: CoreAudioInputSystem.observeChanges
+    static func system(_ direction: AudioDeviceDirection) -> AudioDeviceClient {
+        AudioDeviceClient(
+            readTopology: { try CoreAudioDeviceSystem.readTopology(direction) },
+            setDefault: { objectID, expectedUID in
+                try CoreAudioDeviceSystem.setDefault(
+                    objectID: objectID,
+                    expectedUID: expectedUID,
+                    direction: direction
+                )
+            },
+            observeChanges: { handler in
+                try CoreAudioDeviceSystem.observeChanges(direction, handler)
+            }
         )
     }
 }
 
-struct AudioInputControllerClock {
+struct AudioDeviceControllerClock {
     let now: () -> TimeInterval
     let sleep: (TimeInterval) async -> Void
 
-    static let system = AudioInputControllerClock(
+    static let system = AudioDeviceControllerClock(
         now: { ProcessInfo.processInfo.systemUptime },
         sleep: { seconds in
             let bounded = min(max(seconds, 0), Double(UInt64.max) / 1_000_000_000)
@@ -118,7 +130,7 @@ struct AudioInputControllerClock {
     )
 }
 
-struct AudioInputStabilityPolicy: Equatable, Sendable {
+struct AudioDeviceStabilityPolicy: Equatable, Sendable {
     let eventCoalesce: TimeInterval
     let reconnectWindow: TimeInterval
     let flapWindow: TimeInterval
@@ -127,7 +139,7 @@ struct AudioInputStabilityPolicy: Equatable, Sendable {
     let confirmationTimeout: TimeInterval
     let successStability: TimeInterval
 
-    static let `default` = AudioInputStabilityPolicy(
+    static let `default` = AudioDeviceStabilityPolicy(
         eventCoalesce: 0.2,
         reconnectWindow: 2,
         flapWindow: 20,
@@ -138,7 +150,7 @@ struct AudioInputStabilityPolicy: Equatable, Sendable {
     )
 }
 
-struct AudioInputDiagnosticEvent: Equatable, Sendable {
+struct AudioDeviceDiagnosticEvent: Equatable, Sendable {
     enum Kind: String, Equatable, Sendable {
         case observationStarted
         case observationFailed
@@ -160,8 +172,6 @@ struct AudioInputDiagnosticEvent: Equatable, Sendable {
         case readFailed
         case topologyDrift
         case unavailable
-        case busy
-        case activityUnknown
         case setFailed
         case confirmationTimedOut
     }
@@ -170,50 +180,52 @@ struct AudioInputDiagnosticEvent: Equatable, Sendable {
     let reason: Reason
     let generation: UInt64
     let attempt: UInt64?
-    let slot: AudioInputSlot?
+    let direction: AudioDeviceDirection
     let flapCount: Int?
 }
 
-struct AudioInputDiagnosticLogger {
-    let emit: (AudioInputDiagnosticEvent) -> Void
+struct AudioDeviceDiagnosticLogger {
+    let emit: (AudioDeviceDiagnosticEvent) -> Void
 
-    static let system: AudioInputDiagnosticLogger = {
-        let logger = Logger(subsystem: "com.kenny.lidlessai", category: "audio-input")
-        return AudioInputDiagnosticLogger { event in
+    static let system: AudioDeviceDiagnosticLogger = {
+        let logger = Logger(subsystem: "com.kenny.lidlessai", category: "audio-device")
+        return AudioDeviceDiagnosticLogger { event in
             // Never log names, UIDs, object IDs, or raw OSStatus values.
             logger.info(
-                "event=\(event.kind.rawValue, privacy: .public) reason=\(event.reason.rawValue, privacy: .public) slot=\(event.slot?.rawValue ?? "none", privacy: .public) generation=\(event.generation, privacy: .public) attempt=\(event.attempt ?? 0, privacy: .public) flap_count=\(event.flapCount ?? 0, privacy: .public)"
+                "event=\(event.kind.rawValue, privacy: .public) reason=\(event.reason.rawValue, privacy: .public) direction=\(event.direction.rawValue, privacy: .public) generation=\(event.generation, privacy: .public) attempt=\(event.attempt ?? 0, privacy: .public) flap_count=\(event.flapCount ?? 0, privacy: .public)"
             )
         }
     }()
 }
 
 @MainActor
-final class AudioInputDeviceController: ObservableObject {
-    @Published private(set) var availableInputs: [AudioInputChoice] = []
-    @Published private(set) var defaultInputUID: String?
+final class AudioDeviceController: ObservableObject {
+    @Published private(set) var availableDevices: [AudioDeviceChoice] = []
+    @Published private(set) var defaultUID: String?
     @Published private(set) var topologyGeneration: UInt64 = 0
     @Published private(set) var isSwitching = false
-    @Published private(set) var lastError: AudioInputDeviceControllerError?
+    @Published private(set) var lastError: AudioDeviceControllerError?
 
-    private struct LiveInput: Equatable {
+    let direction: AudioDeviceDirection
+
+    /// Called after the controller finishes digesting a system change, once
+    /// `availableDevices` and `defaultUID` agree with each other. It can fire
+    /// while `select(uid:)` is suspended, so a caller awaiting a selection
+    /// should look again when that selection returns.
+    var onSettled: (() -> Void)?
+
+    private struct LiveDevice: Equatable {
         let objectID: UInt32
         let uid: String
         let displayName: String
-        let isRunningSomewhere: Bool?
 
-        var choice: AudioInputChoice {
-            AudioInputChoice(
-                uid: uid,
-                displayName: displayName,
-                isAvailable: true,
-                isRunningSomewhere: isRunningSomewhere
-            )
+        var choice: AudioDeviceChoice {
+            AudioDeviceChoice(uid: uid, displayName: displayName, isAvailable: true)
         }
     }
 
     private struct NormalizedTopology {
-        let uniqueInputs: [String: LiveInput]
+        let uniqueDevices: [String: LiveDevice]
         let ambiguousUIDs: Set<String>
         let namesByUID: [String: String]
     }
@@ -224,18 +236,18 @@ final class AudioInputDeviceController: ObservableObject {
         let continuation: CheckedContinuation<Bool, Never>
     }
 
-    private let client: AudioInputDeviceClient
-    private let policy: AudioInputStabilityPolicy
-    private let clock: AudioInputControllerClock
-    private let logger: AudioInputDiagnosticLogger
+    private let client: AudioDeviceClient
+    private let policy: AudioDeviceStabilityPolicy
+    private let clock: AudioDeviceControllerClock
+    private let logger: AudioDeviceDiagnosticLogger
     private let automaticallyObserves: Bool
 
-    private var observation: AudioInputObservation?
+    private var observation: AudioDeviceObservation?
     private var observationFailed = false
     private var hasInitialTopology = false
-    private var liveInputs: [String: LiveInput] = [:]
+    private var liveDevices: [String: LiveDevice] = [:]
     private var ambiguousUIDs: Set<String> = []
-    private var knownChoices: [String: AudioInputChoice] = [:]
+    private var knownChoices: [String: AudioDeviceChoice] = [:]
     private var reconnectingUIDs: Set<String> = []
     private var cycleOpenUIDs: Set<String> = []
     private var cycleCompletions: [String: [TimeInterval]] = [:]
@@ -257,13 +269,15 @@ final class AudioInputDeviceController: ObservableObject {
     private var pendingConfirmation: PendingConfirmation?
 
     init(
-        client: AudioInputDeviceClient = .system,
-        policy: AudioInputStabilityPolicy = .default,
-        clock: AudioInputControllerClock = .system,
-        logger: AudioInputDiagnosticLogger = .system,
+        direction: AudioDeviceDirection = .input,
+        client: AudioDeviceClient? = nil,
+        policy: AudioDeviceStabilityPolicy = .default,
+        clock: AudioDeviceControllerClock = .system,
+        logger: AudioDeviceDiagnosticLogger = .system,
         automaticallyObserves: Bool = true
     ) {
-        self.client = client
+        self.direction = direction
+        self.client = client ?? .system(direction)
         self.policy = policy
         self.clock = clock
         self.logger = logger
@@ -287,113 +301,70 @@ final class AudioInputDeviceController: ObservableObject {
         do {
             let sample = try client.readTopology()
             applyTopology(sample)
-            publishDefault(sample.defaultInputUID, respectingReconnectGrace: true)
+            publishDefault(sample.defaultUID, respectingReconnectGrace: true)
             restoreReadHealthError()
         } catch {
             publishError(.refreshFailed)
             log(.topologyBatch, reason: .readFailed)
+            return
         }
+        onSettled?()
     }
 
-    func choices(retaining selections: [AudioInputSelection]) -> [AudioInputChoice] {
-        var choicesByUID = Dictionary(uniqueKeysWithValues: availableInputs.map {
-            ($0.uid, $0)
-        })
-        for selection in selections {
-            guard let clean = AudioInputSwitchConfiguration(
-                primary: selection,
-                secondary: nil
-            ).sanitized().primary else { continue }
-            guard choicesByUID[clean.uid] == nil else { continue }
-            choicesByUID[clean.uid] = AudioInputChoice(
-                uid: clean.uid,
-                displayName: clean.lastKnownName.isEmpty ? clean.uid : clean.lastKnownName,
-                isAvailable: false,
-                isRunningSomewhere: nil
-            )
-        }
-        return Self.sortedChoices(Array(choicesByUID.values))
+    /// Forgets the outcome of the last failed selection. Standing problems
+    /// with reading or observing devices are left in place.
+    func dismissSelectionFailure() {
+        guard !isSwitching, lastError?.isSelectionFailure == true else { return }
+        publishError(observationFailed ? .observationFailed : nil)
     }
 
-    func choice(for selection: AudioInputSelection) -> AudioInputChoice {
-        choices(retaining: [selection]).first(where: { $0.uid == selection.uid })
-            ?? AudioInputChoice(
-                uid: selection.uid,
-                displayName: selection.lastKnownName.isEmpty
-                    ? selection.uid
-                    : selection.lastKnownName,
-                isAvailable: false,
-                isRunningSomewhere: nil
-            )
-    }
-
-    /// Executes the exact route accepted by the click handler. It never asks
-    /// the A/B router again and never retries or falls back to another device.
-    @discardableResult
-    func switchInput(
-        route: AudioInputSwitchRoute,
-        expectedTopologyGeneration: UInt64
-    ) async throws -> AudioInputSwitchRoute {
+    /// Makes `targetUID` the default device for this direction. It never
+    /// retries and never falls back to another device; the caller decides what
+    /// happens after a failure. Whether some app is using the current device
+    /// is deliberately not consulted: like System Settings, a selection takes
+    /// effect immediately.
+    func select(uid targetUID: String) async throws {
         guard !isSwitching else { throw record(.switchAlreadyInProgress) }
 
         nextAttempt &+= 1
         if nextAttempt == 0 { nextAttempt = 1 }
         let attempt = nextAttempt
         publishSwitching(true)
-        log(.switchStarted, attempt: attempt, slot: route.slot)
+        log(.switchStarted, attempt: attempt)
         defer { publishSwitching(false) }
 
-        let preflight: AudioInputTopologySample
+        let preflight: AudioDeviceTopologySample
         do {
             preflight = try client.readTopology()
             applyTopology(preflight)
-            publishDefault(preflight.defaultInputUID, respectingReconnectGrace: true)
+            publishDefault(preflight.defaultUID, respectingReconnectGrace: true)
         } catch {
-            throw fail(.refreshFailed, attempt: attempt, reason: .readFailed, slot: route.slot)
-        }
-
-        guard expectedTopologyGeneration == topologyGeneration,
-              route.fromUID == preflight.defaultInputUID else {
-            throw fail(.topologyChanged, attempt: attempt, reason: .topologyDrift, slot: route.slot)
+            throw fail(.refreshFailed, attempt: attempt, reason: .readFailed)
         }
 
         let normalized = normalize(preflight)
-        guard let sourceUID = route.fromUID,
-              !normalized.ambiguousUIDs.contains(sourceUID),
-              let source = normalized.uniqueInputs[sourceUID] else {
-            throw fail(.inputActivityUnknown, attempt: attempt, reason: .activityUnknown, slot: route.slot)
+        if normalized.ambiguousUIDs.contains(targetUID) {
+            throw fail(.targetUnstable, attempt: attempt, reason: .topologyDrift)
         }
-        guard !unstableUIDs.contains(sourceUID) else {
-            throw fail(.topologyChanged, attempt: attempt, reason: .topologyDrift, slot: route.slot)
+        guard let target = normalized.uniqueDevices[targetUID] else {
+            throw fail(.targetUnavailable, attempt: attempt, reason: .unavailable)
         }
-        switch source.isRunningSomewhere {
-        case .some(true):
-            throw fail(.inputInUse, attempt: attempt, reason: .busy, slot: route.slot)
-        case .none:
-            throw fail(.inputActivityUnknown, attempt: attempt, reason: .activityUnknown, slot: route.slot)
-        case .some(false):
-            break
+        if preflight.defaultUID == targetUID {
+            publishDefault(targetUID, respectingReconnectGrace: false)
+            publishError(observationFailed ? .observationFailed : nil)
+            log(.switchSucceeded, attempt: attempt)
+            return
         }
 
-        let targetUID = route.target.uid
-        if unstableUIDs.contains(targetUID) || normalized.ambiguousUIDs.contains(targetUID) {
-            throw fail(.targetUnstable(route.slot), attempt: attempt, reason: .topologyDrift, slot: route.slot)
-        }
-        guard let target = normalized.uniqueInputs[targetUID] else {
-            throw fail(.targetUnavailable(route.slot), attempt: attempt, reason: .unavailable, slot: route.slot)
-        }
-
-        let boundGeneration = topologyGeneration
-        let boundEpoch = topologyEventEpoch
-        log(.setterIssued, attempt: attempt, slot: route.slot)
+        log(.setterIssued, attempt: attempt)
         do {
-            try client.setDefaultInput(target.objectID, targetUID)
+            try client.setDefault(target.objectID, targetUID)
         } catch {
-            throw fail(.setFailed, attempt: attempt, reason: .setFailed, slot: route.slot)
+            throw fail(.setFailed, attempt: attempt, reason: .setFailed)
         }
 
         let initiallyConfirmed: Bool
-        if let sample = try? client.readTopology(), sample.defaultInputUID == targetUID {
+        if let sample = try? client.readTopology(), sample.defaultUID == targetUID {
             applyTopology(sample)
             publishDefault(targetUID, respectingReconnectGrace: false)
             initiallyConfirmed = true
@@ -404,94 +375,74 @@ final class AudioInputDeviceController: ObservableObject {
             )
         }
         guard initiallyConfirmed else {
-            if topologyEventEpoch != boundEpoch || topologyGeneration != boundGeneration {
-                if liveInputs[targetUID] == nil {
-                    throw fail(
-                        .targetBecameUnavailable(route.slot),
-                        attempt: attempt,
-                        reason: .unavailable,
-                        slot: route.slot
-                    )
-                }
+            if liveDevices[targetUID] == nil {
                 throw fail(
-                    .topologyChanged,
+                    .targetBecameUnavailable,
                     attempt: attempt,
-                    reason: .topologyDrift,
-                    slot: route.slot
+                    reason: .unavailable
                 )
             }
             throw fail(
-                .confirmationTimedOut(route.slot),
+                .confirmationTimedOut,
                 attempt: attempt,
-                reason: .confirmationTimedOut,
-                slot: route.slot
+                reason: .confirmationTimedOut
             )
         }
 
         let first = try readAndValidateTarget(
             uid: targetUID,
             objectID: target.objectID,
-            generation: boundGeneration,
-            eventEpoch: boundEpoch,
-            slot: route.slot,
             attempt: attempt
         )
         applyTopology(first)
-        publishDefault(first.defaultInputUID, respectingReconnectGrace: false)
+        publishDefault(first.defaultUID, respectingReconnectGrace: false)
         let stableDefaultRevision = defaultRevision
 
         await clock.sleep(policy.successStability)
         guard !Task.isCancelled else {
-            throw fail(.topologyChanged, attempt: attempt, reason: .topologyDrift, slot: route.slot)
+            throw fail(.topologyChanged, attempt: attempt, reason: .topologyDrift)
         }
 
         let second = try readAndValidateTarget(
             uid: targetUID,
             objectID: target.objectID,
-            generation: boundGeneration,
-            eventEpoch: boundEpoch,
-            slot: route.slot,
             attempt: attempt
         )
         guard defaultRevision == stableDefaultRevision else {
-            throw fail(.topologyChanged, attempt: attempt, reason: .topologyDrift, slot: route.slot)
+            throw fail(.topologyChanged, attempt: attempt, reason: .topologyDrift)
         }
         applyTopology(second)
-        publishDefault(second.defaultInputUID, respectingReconnectGrace: false)
+        publishDefault(second.defaultUID, respectingReconnectGrace: false)
         publishError(observationFailed ? .observationFailed : nil)
-        log(.switchSucceeded, attempt: attempt, slot: route.slot)
-        return route
+        log(.switchSucceeded, attempt: attempt)
     }
 
+    /// The selection holds only while the same device instance is still the
+    /// default. Unrelated devices coming and going do not invalidate it.
     private func readAndValidateTarget(
         uid: String,
         objectID: UInt32,
-        generation: UInt64,
-        eventEpoch: UInt64,
-        slot: AudioInputSlot,
         attempt: UInt64
-    ) throws -> AudioInputTopologySample {
-        let sample: AudioInputTopologySample
+    ) throws -> AudioDeviceTopologySample {
+        let sample: AudioDeviceTopologySample
         do {
             sample = try client.readTopology()
         } catch {
-            throw fail(.refreshFailed, attempt: attempt, reason: .readFailed, slot: slot)
+            throw fail(.refreshFailed, attempt: attempt, reason: .readFailed)
         }
         let normalized = normalize(sample)
-        guard let target = normalized.uniqueInputs[uid] else {
-            throw fail(.targetBecameUnavailable(slot), attempt: attempt, reason: .unavailable, slot: slot)
+        guard let target = normalized.uniqueDevices[uid] else {
+            throw fail(.targetBecameUnavailable, attempt: attempt, reason: .unavailable)
         }
         guard !normalized.ambiguousUIDs.contains(uid),
               target.objectID == objectID,
-              topologyGeneration == generation,
-              topologyEventEpoch == eventEpoch,
-              sample.defaultInputUID == uid else {
-            throw fail(.topologyChanged, attempt: attempt, reason: .topologyDrift, slot: slot)
+              sample.defaultUID == uid else {
+            throw fail(.topologyChanged, attempt: attempt, reason: .topologyDrift)
         }
         return sample
     }
 
-    private func handleSystemEvent(_ event: AudioInputSystemEvent) {
+    private func handleSystemEvent(_ event: AudioDeviceSystemEvent) {
         switch event {
         case .devicesChanged:
             topologyEventEpoch &+= 1
@@ -502,7 +453,7 @@ final class AudioInputDeviceController: ObservableObject {
                 defaultArbitrationToken = nil
             }
             scheduleDeviceBatchIfNeeded()
-        case .defaultInputChanged:
+        case .defaultChanged:
             if deviceBatchTask == nil { scheduleDefaultArbitrationIfNeeded() }
         }
     }
@@ -527,9 +478,10 @@ final class AudioInputDeviceController: ObservableObject {
         do {
             let sample = try client.readTopology()
             applyTopology(sample)
-            publishDefault(sample.defaultInputUID, respectingReconnectGrace: true)
+            publishDefault(sample.defaultUID, respectingReconnectGrace: true)
             restoreReadHealthError()
             log(.topologyBatch, reason: .devicesChanged)
+            onSettled?()
         } catch {
             publishError(.refreshFailed)
             log(.topologyBatch, reason: .readFailed)
@@ -556,30 +508,30 @@ final class AudioInputDeviceController: ObservableObject {
         do {
             let sample = try client.readTopology()
             applyTopology(sample)
-            publishDefault(sample.defaultInputUID, respectingReconnectGrace: true)
+            publishDefault(sample.defaultUID, respectingReconnectGrace: true)
             restoreReadHealthError()
+            onSettled?()
         } catch {
             publishError(.refreshFailed)
         }
     }
 
-    private func applyTopology(_ sample: AudioInputTopologySample) {
+    private func applyTopology(_ sample: AudioDeviceTopologySample) {
         let normalized = normalize(sample)
-        let previousInputs = liveInputs
+        let previousDevices = liveDevices
         let previousAmbiguous = ambiguousUIDs
 
         if !hasInitialTopology {
-            liveInputs = normalized.uniqueInputs
+            liveDevices = normalized.uniqueDevices
             ambiguousUIDs = normalized.ambiguousUIDs
-            normalized.uniqueInputs.values.forEach { knownChoices[$0.uid] = $0.choice }
+            normalized.uniqueDevices.values.forEach { knownChoices[$0.uid] = $0.choice }
             normalized.namesByUID.forEach { uid, name in
                 if knownChoices[uid] == nil {
-                    knownChoices[uid] = AudioInputChoice(
+                    knownChoices[uid] = AudioDeviceChoice(
                         uid: uid,
                         displayName: name,
                         isAvailable: false,
-                        stability: .unstable,
-                        isRunningSomewhere: nil
+                        stability: .unstable
                     )
                 }
             }
@@ -592,10 +544,10 @@ final class AudioInputDeviceController: ObservableObject {
         let now = safeNow()
         var topologyChanged = previousAmbiguous != normalized.ambiguousUIDs
 
-        for (uid, oldInput) in previousInputs {
-            guard let newInput = normalized.uniqueInputs[uid] else {
+        for (uid, oldDevice) in previousDevices {
+            guard let newDevice = normalized.uniqueDevices[uid] else {
                 topologyChanged = true
-                knownChoices[uid] = oldInput.choice
+                knownChoices[uid] = oldDevice.choice
                 cycleOpenUIDs.insert(uid)
                 if normalized.ambiguousUIDs.contains(uid) {
                     beginReconnectGrace(uid: uid)
@@ -605,7 +557,7 @@ final class AudioInputDeviceController: ObservableObject {
                 }
                 continue
             }
-            if oldInput.objectID != newInput.objectID {
+            if oldDevice.objectID != newDevice.objectID {
                 topologyChanged = true
                 completeFlapCycle(uid: uid, at: now, reason: .objectReenumerated)
             }
@@ -615,17 +567,17 @@ final class AudioInputDeviceController: ObservableObject {
         // unique sample. Preserve the original grace instead of dropping the
         // published device immediately.
         for uid in previousAmbiguous
-        where normalized.uniqueInputs[uid] == nil
+        where normalized.uniqueDevices[uid] == nil
             && !normalized.ambiguousUIDs.contains(uid) {
             beginReconnectGrace(uid: uid)
         }
 
-        for (uid, newInput) in normalized.uniqueInputs {
-            knownChoices[uid] = newInput.choice
-            if previousInputs[uid] == nil, cycleOpenUIDs.remove(uid) != nil {
+        for (uid, newDevice) in normalized.uniqueDevices {
+            knownChoices[uid] = newDevice.choice
+            if previousDevices[uid] == nil, cycleOpenUIDs.remove(uid) != nil {
                 topologyChanged = true
                 completeFlapCycle(uid: uid, at: now, reason: .devicesChanged)
-            } else if previousInputs[uid] == nil {
+            } else if previousDevices[uid] == nil {
                 topologyChanged = true
             }
             reconnectingUIDs.remove(uid)
@@ -634,18 +586,17 @@ final class AudioInputDeviceController: ObservableObject {
 
         for uid in normalized.ambiguousUIDs {
             if let name = normalized.namesByUID[uid], knownChoices[uid] == nil {
-                knownChoices[uid] = AudioInputChoice(
+                knownChoices[uid] = AudioDeviceChoice(
                     uid: uid,
                     displayName: name,
                     isAvailable: false,
-                    stability: .unstable,
-                    isRunningSomewhere: nil
+                    stability: .unstable
                 )
             }
         }
 
-        if previousInputs.count != normalized.uniqueInputs.count { topologyChanged = true }
-        liveInputs = normalized.uniqueInputs
+        if previousDevices.count != normalized.uniqueDevices.count { topologyChanged = true }
+        liveDevices = normalized.uniqueDevices
         ambiguousUIDs = normalized.ambiguousUIDs
         if topologyChanged {
             advanceTopologyGeneration()
@@ -654,8 +605,8 @@ final class AudioInputDeviceController: ObservableObject {
         rebuildPublishedChoices()
     }
 
-    private func normalize(_ sample: AudioInputTopologySample) -> NormalizedTopology {
-        var groups: [String: [AudioInputDeviceSnapshot]] = [:]
+    private func normalize(_ sample: AudioDeviceTopologySample) -> NormalizedTopology {
+        var groups: [String: [AudioDeviceSnapshot]] = [:]
         var names: [String: String] = [:]
         for snapshot in sample.devices {
             let uid = snapshot.uid.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -665,26 +616,25 @@ final class AudioInputDeviceController: ObservableObject {
             names[uid] = name.isEmpty ? uid : name
         }
 
-        var unique: [String: LiveInput] = [:]
+        var unique: [String: LiveDevice] = [:]
         var ambiguous: Set<String> = []
         for (uid, snapshots) in groups {
             guard snapshots.count == 1, let snapshot = snapshots.first else {
                 ambiguous.insert(uid)
                 continue
             }
-            guard snapshot.hasInput,
+            guard snapshot.hasStreams,
                   snapshot.isAlive,
-                  snapshot.canBeDefaultInput,
+                  snapshot.canBeDefault,
                   !snapshot.isHidden else { continue }
-            unique[uid] = LiveInput(
+            unique[uid] = LiveDevice(
                 objectID: snapshot.objectID,
                 uid: uid,
-                displayName: names[uid] ?? uid,
-                isRunningSomewhere: snapshot.isRunningSomewhere
+                displayName: names[uid] ?? uid
             )
         }
         return NormalizedTopology(
-            uniqueInputs: unique,
+            uniqueDevices: unique,
             ambiguousUIDs: ambiguous,
             namesByUID: names
         )
@@ -704,21 +654,22 @@ final class AudioInputDeviceController: ObservableObject {
     }
 
     private func expireReconnectGrace(uid: String, token: UUID) {
-        guard lossTokens[uid] == token, liveInputs[uid] == nil else { return }
+        guard lossTokens[uid] == token, liveDevices[uid] == nil else { return }
         lossTokens[uid] = nil
         lossTasks[uid] = nil
         reconnectingUIDs.remove(uid)
         rebuildPublishedChoices()
+        defer { onSettled?() }
 
         // A non-default device can share the same timer deadline. It must not
         // release a deferred default while the actual old default is still in
         // its own reconnect window.
-        if defaultInputUID.map(reconnectingUIDs.contains) == true { return }
+        if defaultUID.map(reconnectingUIDs.contains) == true { return }
         if let deferredDefaultCandidate {
             publishDefault(deferredDefaultCandidate, respectingReconnectGrace: false)
             self.deferredDefaultCandidate = nil
         } else if let sample = try? client.readTopology() {
-            publishDefault(sample.defaultInputUID, respectingReconnectGrace: false)
+            publishDefault(sample.defaultUID, respectingReconnectGrace: false)
         }
     }
 
@@ -731,7 +682,7 @@ final class AudioInputDeviceController: ObservableObject {
     private func completeFlapCycle(
         uid: String,
         at now: TimeInterval,
-        reason: AudioInputDiagnosticEvent.Reason
+        reason: AudioDeviceDiagnosticEvent.Reason
     ) {
         var completions = cycleCompletions[uid, default: []]
         completions.removeAll { now - $0 > policy.flapWindow || now < $0 }
@@ -777,7 +728,7 @@ final class AudioInputDeviceController: ObservableObject {
             scheduleRecovery(uid: uid)
             return
         }
-        guard liveInputs[uid]?.objectID == second.objectID else {
+        guard liveDevices[uid]?.objectID == second.objectID else {
             scheduleRecovery(uid: uid)
             return
         }
@@ -786,57 +737,55 @@ final class AudioInputDeviceController: ObservableObject {
         recoveryTokens[uid] = nil
         recoveryTasks[uid] = nil
         cycleCompletions[uid] = []
-        liveInputs[uid] = second
+        liveDevices[uid] = second
         knownChoices[uid] = second.choice
         advanceTopologyGeneration()
         rebuildPublishedChoices()
         if case .targetUnstable = lastError { publishError(nil) }
         log(.recovered)
+        onSettled?()
     }
 
-    private func recoveryProbe(uid: String) -> LiveInput? {
+    private func recoveryProbe(uid: String) -> LiveDevice? {
         guard let sample = try? client.readTopology() else { return nil }
         let normalized = normalize(sample)
         guard !normalized.ambiguousUIDs.contains(uid) else { return nil }
-        return normalized.uniqueInputs[uid]
+        return normalized.uniqueDevices[uid]
     }
 
     private func rebuildPublishedChoices() {
-        var choices: [AudioInputChoice] = liveInputs.map { uid, input in
-            AudioInputChoice(
+        var choices: [AudioDeviceChoice] = liveDevices.map { uid, device in
+            AudioDeviceChoice(
                 uid: uid,
-                displayName: input.displayName,
+                displayName: device.displayName,
                 isAvailable: true,
-                stability: unstableUIDs.contains(uid) ? .unstable : .stable,
-                isRunningSomewhere: input.isRunningSomewhere
+                stability: unstableUIDs.contains(uid) ? .unstable : .stable
             )
         }
         for uid in reconnectingUIDs
-        where liveInputs[uid] == nil && !ambiguousUIDs.contains(uid) {
+        where liveDevices[uid] == nil && !ambiguousUIDs.contains(uid) {
             guard let known = knownChoices[uid] else { continue }
-            choices.append(AudioInputChoice(
+            choices.append(AudioDeviceChoice(
                 uid: uid,
                 displayName: known.displayName,
                 isAvailable: false,
-                stability: unstableUIDs.contains(uid) ? .unstable : .reconnecting,
-                isRunningSomewhere: nil
+                stability: unstableUIDs.contains(uid) ? .unstable : .reconnecting
             ))
         }
-        for uid in ambiguousUIDs where liveInputs[uid] == nil {
+        for uid in ambiguousUIDs where liveDevices[uid] == nil {
             guard let known = knownChoices[uid] else { continue }
-            choices.append(AudioInputChoice(
+            choices.append(AudioDeviceChoice(
                 uid: uid,
                 displayName: known.displayName,
                 isAvailable: false,
-                stability: .unstable,
-                isRunningSomewhere: nil
+                stability: .unstable
             ))
         }
         let sorted = Self.sortedChoices(choices)
-        if availableInputs != sorted { availableInputs = sorted }
+        if availableDevices != sorted { availableDevices = sorted }
     }
 
-    private static func sortedChoices(_ choices: [AudioInputChoice]) -> [AudioInputChoice] {
+    private static func sortedChoices(_ choices: [AudioDeviceChoice]) -> [AudioDeviceChoice] {
         choices.sorted { lhs, rhs in
             let comparison = lhs.displayName.localizedStandardCompare(rhs.displayName)
             if comparison == .orderedSame { return lhs.uid < rhs.uid }
@@ -849,17 +798,17 @@ final class AudioInputDeviceController: ObservableObject {
         respectingReconnectGrace: Bool
     ) {
         if respectingReconnectGrace,
-           candidate != defaultInputUID,
-           defaultInputUID.map(reconnectingUIDs.contains) == true {
+           candidate != defaultUID,
+           defaultUID.map(reconnectingUIDs.contains) == true {
             deferredDefaultCandidate = .some(candidate)
             return
         }
         deferredDefaultCandidate = nil
-        guard defaultInputUID != candidate else {
+        guard defaultUID != candidate else {
             completeConfirmationIfMatched(candidate)
             return
         }
-        defaultInputUID = candidate
+        defaultUID = candidate
         defaultRevision &+= 1
         completeConfirmationIfMatched(candidate)
     }
@@ -894,8 +843,8 @@ final class AudioInputDeviceController: ObservableObject {
         let confirmed: Bool
         if let sample = try? client.readTopology() {
             applyTopology(sample)
-            publishDefault(sample.defaultInputUID, respectingReconnectGrace: false)
-            confirmed = sample.defaultInputUID == pendingConfirmation?.targetUID
+            publishDefault(sample.defaultUID, respectingReconnectGrace: false)
+            confirmed = sample.defaultUID == pendingConfirmation?.targetUID
         } else {
             confirmed = false
         }
@@ -953,62 +902,81 @@ final class AudioInputDeviceController: ObservableObject {
         if isSwitching != value { isSwitching = value }
     }
 
-    private func publishError(_ value: AudioInputDeviceControllerError?) {
+    private func publishError(_ value: AudioDeviceControllerError?) {
         if lastError != value { lastError = value }
     }
 
     private func record(
-        _ error: AudioInputDeviceControllerError
-    ) -> AudioInputDeviceControllerError {
+        _ error: AudioDeviceControllerError
+    ) -> AudioDeviceControllerError {
         publishError(error)
         return error
     }
 
     private func fail(
-        _ error: AudioInputDeviceControllerError,
+        _ error: AudioDeviceControllerError,
         attempt: UInt64,
-        reason: AudioInputDiagnosticEvent.Reason,
-        slot: AudioInputSlot
-    ) -> AudioInputDeviceControllerError {
+        reason: AudioDeviceDiagnosticEvent.Reason
+    ) -> AudioDeviceControllerError {
         publishError(error)
-        log(.switchFailed, reason: reason, attempt: attempt, slot: slot)
+        log(.switchFailed, reason: reason, attempt: attempt)
         return error
     }
 
     private func log(
-        _ kind: AudioInputDiagnosticEvent.Kind,
-        reason: AudioInputDiagnosticEvent.Reason = .none,
+        _ kind: AudioDeviceDiagnosticEvent.Kind,
+        reason: AudioDeviceDiagnosticEvent.Reason = .none,
         attempt: UInt64? = nil,
-        slot: AudioInputSlot? = nil,
         flapCount: Int? = nil
     ) {
-        logger.emit(AudioInputDiagnosticEvent(
+        logger.emit(AudioDeviceDiagnosticEvent(
             kind: kind,
             reason: reason,
             generation: topologyGeneration,
             attempt: attempt,
-            slot: slot,
+            direction: direction,
             flapCount: flapCount
         ))
     }
 }
 
-private struct AudioInputCoreAudioError: Error {
+private struct AudioDeviceCoreAudioError: Error {
     let operation: String
     let status: OSStatus
 }
 
-private enum CoreAudioInputSystem {
+private enum CoreAudioDeviceSystem {
     private static let systemObject = AudioObjectID(kAudioObjectSystemObject)
     private static let mainElement = AudioObjectPropertyElement(kAudioObjectPropertyElementMain)
     private static let listenerQueue = DispatchQueue(
-        label: "com.kenny.lidlessai.audio-input-observer",
+        label: "com.kenny.lidlessai.audio-device-observer",
         qos: .userInitiated
     )
 
-    static func readTopology() throws -> AudioInputTopologySample {
+    private static func streamScope(
+        for direction: AudioDeviceDirection
+    ) -> AudioObjectPropertyScope {
+        switch direction {
+        case .input: return kAudioObjectPropertyScopeInput
+        case .output: return kAudioObjectPropertyScopeOutput
+        }
+    }
+
+    private static func defaultSelector(
+        for direction: AudioDeviceDirection
+    ) -> AudioObjectPropertySelector {
+        switch direction {
+        case .input: return kAudioHardwarePropertyDefaultInputDevice
+        case .output: return kAudioHardwarePropertyDefaultOutputDevice
+        }
+    }
+
+    static func readTopology(
+        _ direction: AudioDeviceDirection
+    ) throws -> AudioDeviceTopologySample {
         // Required-property failures invalidate the whole sample instead of
-        // masquerading as a disappearance. Only activity may be unknown.
+        // masquerading as a disappearance.
+        let scope = streamScope(for: direction)
         let snapshots = try readDeviceIDs().map { deviceID in
             let uid = try stringProperty(
                 object: deviceID,
@@ -1022,10 +990,10 @@ private enum CoreAudioInputSystem {
                 object: deviceID,
                 selector: kAudioDevicePropertyTransportType
             )) ?? 0
-            let inputStreamBytes = try propertyDataSize(
+            let streamBytes = try propertyDataSize(
                 object: deviceID,
                 selector: kAudioDevicePropertyStreams,
-                scope: kAudioObjectPropertyScopeInput
+                scope: scope
             )
             let alive = try uint32Property(
                 object: deviceID,
@@ -1034,83 +1002,93 @@ private enum CoreAudioInputSystem {
             let canDefault = try uint32Property(
                 object: deviceID,
                 selector: kAudioDevicePropertyDeviceCanBeDefaultDevice,
-                scope: kAudioObjectPropertyScopeInput
+                scope: scope
             )
             let hidden = try uint32Property(
                 object: deviceID,
                 selector: kAudioDevicePropertyIsHidden
             )
-            let running = try? uint32Property(
-                object: deviceID,
-                selector: kAudioDevicePropertyDeviceIsRunningSomewhere
-            )
-            return AudioInputDeviceSnapshot(
+            return AudioDeviceSnapshot(
                 objectID: UInt32(deviceID),
                 uid: uid,
                 displayName: name,
                 transportType: transport,
-                hasInput: inputStreamBytes > 0,
+                hasStreams: streamBytes > 0,
                 isAlive: alive == 1,
-                canBeDefaultInput: canDefault == 1,
-                isHidden: hidden != 0,
-                isRunningSomewhere: running.map { $0 == 1 }
+                canBeDefault: canDefault == 1,
+                isHidden: hidden != 0
             )
         }
-        return AudioInputTopologySample(
+        return AudioDeviceTopologySample(
             devices: snapshots,
-            defaultInputUID: try readDefaultInputUID()
+            defaultUID: try readDefaultUID(direction)
         )
     }
 
-    static func setDefaultInput(objectID: UInt32, expectedUID: String) throws {
+    static func setDefault(
+        objectID: UInt32,
+        expectedUID: String,
+        direction: AudioDeviceDirection
+    ) throws {
         let targetID = AudioObjectID(objectID)
         guard try readDeviceIDs().contains(targetID),
               try stringProperty(
                 object: targetID,
                 selector: kAudioDevicePropertyDeviceUID
               ) == expectedUID else {
-            throw AudioInputCoreAudioError(
-                operation: "validate-input-instance",
+            throw AudioDeviceCoreAudioError(
+                operation: "validate-device-instance",
                 status: kAudioHardwareBadDeviceError
             )
         }
 
-        var address = defaultInputAddress
-        var writableTargetID = targetID
-        let status = AudioObjectSetPropertyData(
-            systemObject,
-            &address,
-            0,
-            nil,
-            UInt32(MemoryLayout<AudioObjectID>.size),
-            &writableTargetID
+        // Alert sounds have their own default device. When it was riding along
+        // with the main output, keep it riding along; when the user pointed it
+        // somewhere else, leave it there.
+        var alertsFollowOutput = false
+        if direction == .output,
+           let output = try? readDeviceID(
+               selector: kAudioHardwarePropertyDefaultOutputDevice
+           ),
+           let alerts = try? readDeviceID(
+               selector: kAudioHardwarePropertyDefaultSystemOutputDevice
+           ) {
+            alertsFollowOutput = output == alerts
+        }
+
+        try writeDeviceID(
+            targetID,
+            selector: defaultSelector(for: direction),
+            operation: "set-default-device"
         )
-        try requireSuccess(status, operation: "set-default-input")
+        if alertsFollowOutput {
+            try? writeDeviceID(
+                targetID,
+                selector: kAudioHardwarePropertyDefaultSystemOutputDevice,
+                operation: "set-default-alert-device"
+            )
+        }
     }
 
     static func observeChanges(
-        _ handler: @escaping (AudioInputSystemEvent) -> Void
-    ) throws -> AudioInputObservation {
+        _ direction: AudioDeviceDirection,
+        _ handler: @escaping (AudioDeviceSystemEvent) -> Void
+    ) throws -> AudioDeviceObservation {
+        let selector = defaultSelector(for: direction)
         let block: AudioObjectPropertyListenerBlock = { count, addresses in
-            var events = Set<AudioInputSystemEvent>()
+            var events = Set<AudioDeviceSystemEvent>()
             for index in 0..<Int(count) {
-                switch addresses[index].mSelector {
-                case kAudioHardwarePropertyDevices:
+                let changed = addresses[index].mSelector
+                if changed == kAudioHardwarePropertyDevices {
                     events.insert(.devicesChanged)
-                case kAudioHardwarePropertyDefaultInputDevice:
-                    events.insert(.defaultInputChanged)
-                default:
-                    break
+                } else if changed == selector {
+                    events.insert(.defaultChanged)
                 }
             }
             events.forEach(handler)
         }
 
-        var devicesAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDevices,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: mainElement
-        )
+        var devicesAddress = globalAddress(kAudioHardwarePropertyDevices)
         var status = AudioObjectAddPropertyListenerBlock(
             systemObject,
             &devicesAddress,
@@ -1119,7 +1097,7 @@ private enum CoreAudioInputSystem {
         )
         try requireSuccess(status, operation: "observe-audio-devices")
 
-        var defaultAddress = defaultInputAddress
+        var defaultAddress = globalAddress(selector)
         status = AudioObjectAddPropertyListenerBlock(
             systemObject,
             &defaultAddress,
@@ -1133,10 +1111,10 @@ private enum CoreAudioInputSystem {
                 listenerQueue,
                 block
             )
-            try requireSuccess(status, operation: "observe-default-input")
+            try requireSuccess(status, operation: "observe-default-device")
         }
 
-        return AudioInputObservation {
+        return AudioDeviceObservation {
             var devicesAddress = devicesAddress
             var defaultAddress = defaultAddress
             _ = AudioObjectRemovePropertyListenerBlock(
@@ -1154,16 +1132,32 @@ private enum CoreAudioInputSystem {
         }
     }
 
-    private static var defaultInputAddress: AudioObjectPropertyAddress {
+    private static func globalAddress(
+        _ selector: AudioObjectPropertySelector
+    ) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultInputDevice,
+            mSelector: selector,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: mainElement
         )
     }
 
-    private static func readDefaultInputUID() throws -> String? {
-        var address = defaultInputAddress
+    private static func readDefaultUID(
+        _ direction: AudioDeviceDirection
+    ) throws -> String? {
+        guard let deviceID = try readDeviceID(
+            selector: defaultSelector(for: direction)
+        ) else { return nil }
+        return try stringProperty(
+            object: deviceID,
+            selector: kAudioDevicePropertyDeviceUID
+        )
+    }
+
+    private static func readDeviceID(
+        selector: AudioObjectPropertySelector
+    ) throws -> AudioObjectID? {
+        var address = globalAddress(selector)
         var deviceID = AudioObjectID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
         let status = AudioObjectGetPropertyData(
@@ -1174,12 +1168,26 @@ private enum CoreAudioInputSystem {
             &size,
             &deviceID
         )
-        try requireSuccess(status, operation: "read-default-input")
-        guard deviceID != kAudioObjectUnknown else { return nil }
-        return try stringProperty(
-            object: deviceID,
-            selector: kAudioDevicePropertyDeviceUID
+        try requireSuccess(status, operation: "read-default-device")
+        return deviceID == kAudioObjectUnknown ? nil : deviceID
+    }
+
+    private static func writeDeviceID(
+        _ deviceID: AudioObjectID,
+        selector: AudioObjectPropertySelector,
+        operation: String
+    ) throws {
+        var address = globalAddress(selector)
+        var writableDeviceID = deviceID
+        let status = AudioObjectSetPropertyData(
+            systemObject,
+            &address,
+            0,
+            nil,
+            UInt32(MemoryLayout<AudioObjectID>.size),
+            &writableDeviceID
         )
+        try requireSuccess(status, operation: operation)
     }
 
     private static func readDeviceIDs() throws -> [AudioObjectID] {
@@ -1290,7 +1298,7 @@ private enum CoreAudioInputSystem {
 
     private static func requireSuccess(_ status: OSStatus, operation: String) throws {
         guard status == noErr else {
-            throw AudioInputCoreAudioError(operation: operation, status: status)
+            throw AudioDeviceCoreAudioError(operation: operation, status: status)
         }
     }
 }

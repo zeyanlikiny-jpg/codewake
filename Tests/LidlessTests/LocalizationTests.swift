@@ -118,99 +118,121 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
-    func testAudioInputStaticStringsResolveForBothLanguages() {
-        let pairs: [(String, String, String)] = [
+    func testSoundDeviceStaticStringsResolveForBothLanguages() {
+        let pairs: [(String, String)] = [
+            ("Sound", "声音"),
+            ("Input", "输入"),
+            ("Output", "输出"),
+            ("Auto", "自动"),
+            ("Manual", "手动"),
+            ("Follow Priority Order", "按优先级自动选择"),
+            ("Set Device Priority…", "设置设备优先级…"),
+            ("No device", "无设备"),
+            ("Input priority", "输入优先级"),
+            ("Output priority", "输出优先级"),
             (
-                "Changes the macOS default input. Apps pinned to another microphone may not follow it.",
-                "Changes the macOS default input. Apps pinned to another microphone may not follow it.",
-                "更改 macOS 默认输入。已固定使用其他麦克风的应用可能不会跟随切换。"
+                "Automatically use the highest-priority input",
+                "自动选用优先级最高的输入设备"
             ),
             (
-                "Choose a different device for each slot. Unavailable inputs stay saved until they reconnect.",
-                "Choose a different device for each slot. Unavailable inputs stay saved until they reconnect.",
-                "请为每个位置选择不同的设备。不可用的输入会保留，重新连接后即可使用。"
-            ),
-            ("Choose an input…", "Choose an input…", "选择输入设备…"),
-            (
-                "Choose two different input devices. Offline selections stay saved and become available again when reconnected.",
-                "Choose two different input devices. Offline selections stay saved and become available again when reconnected.",
-                "请选择两个不同的输入设备。离线选择会保留，并在重新连接后恢复可用。"
-            ),
-            ("Configure Input Switching…", "Configure Input Switching…", "配置输入切换…"),
-            (
-                "Couldn’t monitor system input changes. CodeWake will refresh before switching.",
-                "Couldn’t monitor system input changes. CodeWake will refresh before switching.",
-                "无法实时监控系统输入变化。CodeWake · 醒码 会在切换前刷新。"
+                "Automatically use the highest-priority output",
+                "自动选用优先级最高的输出设备"
             ),
             (
-                "Couldn’t read the available system input devices.",
-                "Couldn’t read the available system input devices.",
-                "无法读取可用的系统输入设备。"
+                "No devices yet. Add the ones you prefer, most preferred first.",
+                "尚未添加设备。请按偏好顺序添加，最想用的放在最前。"
+            ),
+            ("Add Input Device…", "添加输入设备…"),
+            ("Add Output Device…", "添加输出设备…"),
+            ("In use", "使用中"),
+            ("Not connected", "未连接"),
+            ("Move up", "上移"),
+            ("Move down", "下移"),
+            ("Remove from list", "从列表移除"),
+            ("Use Priority Order", "恢复按优先级选择"),
+            (
+                "The first connected device in the list is used. A device you pick by hand stays selected until it disconnects. Changing the input never changes the output.",
+                "使用列表中第一个已连接的设备。手动选择的设备会一直保持，直到它断开连接。更改输入不会影响输出。"
             ),
             (
-                "Couldn’t switch the system input device.",
-                "Couldn’t switch the system input device.",
-                "无法切换系统输入设备。"
-            ),
-            ("Current system input", "Current system input", "当前系统输入"),
-            ("Input A", "Input A", "输入 A"),
-            ("Input B", "Input B", "输入 B"),
-            ("Input switching", "Input switching", "输入切换"),
-            (
-                "CodeWake changes only the macOS default input. Apps that use a fixed microphone may not follow it.",
-                "CodeWake changes only the macOS default input. Apps that use a fixed microphone may not follow it.",
-                "CodeWake · 醒码 只更改 macOS 默认输入。使用固定麦克风的应用可能不会跟随切换。"
-            ),
-            ("Microphone input", "Microphone input", "麦克风输入"),
-            ("No system input", "No system input", "无系统输入设备"),
-            ("Switching input…", "Switching input…", "正在切换输入…"),
-            (
-                "The selected input device is no longer available.",
-                "The selected input device is no longer available.",
-                "所选输入设备已不可用。"
+                "Works the same way as the input list, and independently of it.",
+                "规则与输入列表相同，两者互不影响。"
             ),
             (
-                "macOS didn’t confirm the system input change.",
-                "macOS didn’t confirm the system input change.",
-                "macOS 未能确认系统输入更改。"
+                "CodeWake changes only the macOS default devices. Apps that use a fixed device may not follow.",
+                "CodeWake · 醒码 只更改 macOS 默认设备。使用固定设备的应用可能不会跟随切换。"
             )
         ]
 
-        for (key, english, chinese) in pairs {
-            XCTAssertEqual(localized(key, defaultValue: key, language: .english), english)
+        for (english, chinese) in pairs {
             XCTAssertEqual(
-                localized(key, defaultValue: key, language: .simplifiedChinese),
+                localized(english, defaultValue: english, language: .english),
+                english
+            )
+            XCTAssertEqual(
+                localized(english, defaultValue: english, language: .simplifiedChinese),
                 chinese
             )
         }
     }
 
-    func testAudioInputDynamicStringsPreserveDeviceNameInBothLanguages() {
+    func testEverySoundDeviceNoticeResolvesForBothLanguages() {
+        let notices: [(AudioDeviceControllerError, String)] = [
+            (.targetUnavailable, "所选设备已不可用。"),
+            (.targetBecameUnavailable, "设备在切换前变为不可用。"),
+            (.targetUnstable, "设备状态不稳定，请在就绪后重试。"),
+            (.topologyChanged, "声音设备已变化，请重试。"),
+            (.refreshFailed, "无法读取可用的声音设备。"),
+            (
+                .observationFailed,
+                "无法实时监控声音设备变化，打开菜单时会刷新列表。"
+            ),
+            (.setFailed, "无法切换声音设备。"),
+            (.confirmationTimedOut, "macOS 未能确认设备更改。")
+        ]
+
+        for (error, chinese) in notices {
+            guard let english = AudioDeviceNotice.canonical(for: error) else {
+                XCTFail("Missing notice for \(error)")
+                continue
+            }
+            XCTAssertEqual(
+                L10n.stringIfPresent(english, language: .english, bundle: resourceBundle),
+                english
+            )
+            XCTAssertEqual(
+                L10n.stringIfPresent(
+                    english,
+                    language: .simplifiedChinese,
+                    bundle: resourceBundle
+                ),
+                chinese
+            )
+        }
+        XCTAssertNil(AudioDeviceNotice.canonical(for: nil))
+        XCTAssertNil(AudioDeviceNotice.canonical(for: .switchAlreadyInProgress))
+    }
+
+    func testSoundDeviceDynamicStringsPreserveDeviceNameInBothLanguages() {
         let deviceName = "Kenny的「Studio Display」 • 麦克风 %@"
         let cases: [(String, String, String, String)] = [
             (
-                "audio.input.choice.unavailable",
-                "%@ (Unavailable)",
-                "\(deviceName) (Unavailable)",
-                "\(deviceName)（不可用）"
+                "audio.device.current.input",
+                "Input device: %@",
+                "Input device: \(deviceName)",
+                "输入设备：\(deviceName)"
             ),
             (
-                "audio.input.current.accessibility",
-                "Current system input: %@",
-                "Current system input: \(deviceName)",
-                "当前系统输入：\(deviceName)"
+                "audio.device.current.output",
+                "Output device: %@",
+                "Output device: \(deviceName)",
+                "输出设备：\(deviceName)"
             ),
             (
-                "audio.input.switch.accessibility",
-                "Switch system input to %@",
-                "Switch system input to \(deviceName)",
-                "将系统输入切换到 \(deviceName)"
-            ),
-            (
-                "audio.input.switch.button",
-                "Switch to %@",
-                "Switch to \(deviceName)",
-                "切换到 \(deviceName)"
+                "audio.device.manual.pinned",
+                "Manually selected: %@",
+                "Manually selected: \(deviceName)",
+                "当前为手动选择：\(deviceName)"
             )
         ]
 
@@ -232,75 +254,6 @@ final class LocalizationTests: XCTestCase {
 
             XCTAssertEqual(englishResult, english)
             XCTAssertEqual(chineseResult, chinese)
-            XCTAssertTrue(englishResult.contains(deviceName))
-            XCTAssertTrue(chineseResult.contains(deviceName))
-        }
-    }
-
-    func testAudioInputVoiceOverLabelsAndHintsResolveForBothLanguages() {
-        let deviceName = "Studio Display Microphone"
-
-        XCTAssertEqual(
-            L10n.format(
-                "audio.input.current.accessibility",
-                defaultValue: "Current system input: %@",
-                language: .english,
-                bundle: resourceBundle,
-                deviceName
-            ),
-            "Current system input: Studio Display Microphone"
-        )
-        XCTAssertEqual(
-            L10n.format(
-                "audio.input.current.accessibility",
-                defaultValue: "Current system input: %@",
-                language: .simplifiedChinese,
-                bundle: resourceBundle,
-                deviceName
-            ),
-            "当前系统输入：Studio Display Microphone"
-        )
-        XCTAssertEqual(
-            L10n.format(
-                "audio.input.switch.accessibility",
-                defaultValue: "Switch system input to %@",
-                language: .english,
-                bundle: resourceBundle,
-                deviceName
-            ),
-            "Switch system input to Studio Display Microphone"
-        )
-        XCTAssertEqual(
-            L10n.format(
-                "audio.input.switch.accessibility",
-                defaultValue: "Switch system input to %@",
-                language: .simplifiedChinese,
-                bundle: resourceBundle,
-                deviceName
-            ),
-            "将系统输入切换到 Studio Display Microphone"
-        )
-
-        let hints: [(String, String)] = [
-            (
-                "Changes the macOS default input. Apps pinned to another microphone may not follow it.",
-                "更改 macOS 默认输入。已固定使用其他麦克风的应用可能不会跟随切换。"
-            ),
-            (
-                "Choose a different device for each slot. Unavailable inputs stay saved until they reconnect.",
-                "请为每个位置选择不同的设备。不可用的输入会保留，重新连接后即可使用。"
-            )
-        ]
-
-        for (english, chinese) in hints {
-            XCTAssertEqual(
-                localized(english, defaultValue: english, language: .english),
-                english
-            )
-            XCTAssertEqual(
-                localized(english, defaultValue: english, language: .simplifiedChinese),
-                chinese
-            )
         }
     }
 
@@ -503,10 +456,9 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
-    func testCodexRefreshAndRestoreStringsResolveInBothLanguages() {
+    func testAgentRefreshAndRestoreStringsResolveInBothLanguages() {
         let pairs: [(String, String, String)] = [
-            ("Codex status & recovery", "Codex status & recovery", "Codex 状态与恢复"),
-            ("Codex status", "Codex status", "Codex 状态"),
+            ("Agent status", "Agent status", "Agent 状态"),
             ("Codex task cancelled", "Codex task cancelled", "已检测到 Codex 任务取消"),
             (
                 "Codex cancellation detected. The cancelled task is no longer counted as active. CodeWake does not request immediate sleep.",
@@ -514,10 +466,25 @@ final class LocalizationTests: XCTestCase {
                 "已检测到 Codex 任务取消。该任务将不再计为活动任务，CodeWake · 醒码 不会请求立即睡眠。"
             ),
             ("Emergency recovery", "Emergency recovery", "紧急恢复"),
-            ("Refresh Codex Status", "Refresh Codex Status", "刷新 Codex 状态"),
+            ("Refresh Agent Status", "Refresh Agent Status", "刷新 Agent 状态"),
+            ("Refreshing…", "Refreshing…", "正在刷新…"),
             ("Restore Normal Sleep", "Restore Normal Sleep", "恢复正常休眠"),
-            ("codex.software.desktop_open", "Desktop app open", "桌面版已开启"),
-            ("codex.task.idle", "No active task", "无活动任务"),
+            ("agent.status.not_checked", "Agent apps not checked yet", "尚未检测 Agent 软件"),
+            ("agent.status.none_open", "No open agent apps detected", "未检测到已开启的 Agent 软件"),
+            (
+                "agent.status.scan_failed",
+                "Unable to detect agent apps. Try refreshing later.",
+                "无法检测 Agent 软件，请稍后刷新"
+            ),
+            ("agent.software.desktop", "Desktop app", "桌面版"),
+            ("agent.software.command_line", "Command line", "命令行"),
+            (
+                "agent.software.desktop_and_command_line",
+                "Desktop app + command line",
+                "桌面版 + 命令行"
+            ),
+            ("agent.task.idle", "Idle", "空闲"),
+            ("agent.task.unknown", "Status unknown", "状态未知"),
             (
                 "CodeWake, Mac awake, Codex working",
                 "CodeWake, Mac awake, Codex working",
@@ -550,7 +517,17 @@ final class LocalizationTests: XCTestCase {
 
         XCTAssertEqual(
             L10n.format(
-                "codex.task.waiting.permission",
+                "agent.task.working",
+                defaultValue: "Working (%d)",
+                language: .simplifiedChinese,
+                bundle: resourceBundle,
+                1
+            ),
+            "工作中（1）"
+        )
+        XCTAssertEqual(
+            L10n.format(
+                "agent.task.waiting.permission",
                 defaultValue: "Waiting for permission (%d)",
                 language: .simplifiedChinese,
                 bundle: resourceBundle,
@@ -560,7 +537,7 @@ final class LocalizationTests: XCTestCase {
         )
         XCTAssertEqual(
             L10n.format(
-                "codex.task.unknown_count",
+                "agent.task.unknown_count",
                 defaultValue: "Unknown (%d)",
                 language: .simplifiedChinese,
                 bundle: resourceBundle,

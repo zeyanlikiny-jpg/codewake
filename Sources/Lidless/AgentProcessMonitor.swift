@@ -44,6 +44,26 @@ enum AgentExecutionSurface: String, Equatable, Sendable {
         }
     }
 
+    /// The lifecycle-event provider this process surface belongs to.
+    var agentProvider: AgentProvider {
+        switch provider {
+        case .codex: return .codex
+        case .claude: return .claudeCode
+        case .paseo: return .paseo
+        case .antigravity: return .antigravity
+        }
+    }
+
+    /// Desktop-app versus command-line distinction, shown only as a hover hint.
+    /// Paseo and Antigravity expose one product surface, so they have none.
+    var softwareKind: AgentSoftwareKind? {
+        switch self {
+        case .codexDesktop, .claudeCodeDesktop: return .desktopApp
+        case .codexCLI, .claudeCodeCLI: return .commandLine
+        case .paseo, .antigravity: return nil
+        }
+    }
+
     /// A long-lived Codex Desktop app-server process, idle Claude desktop
     /// Code-tab session, Paseo daemon, or open Antigravity IDE window is
     /// presence evidence for a hook event, not evidence that any task is
@@ -87,14 +107,16 @@ struct AgentProcessScanGenerationGate {
     }
 }
 
-/// Codex product surfaces observed by one complete process scan. This is only
-/// presence information: neither a Desktop/CLI process nor its CPU usage says
-/// that a Codex task is working, waiting, or complete.
-enum CodexProcessPresence: String, Equatable, Sendable {
-    case desktopOnly
-    case cliOnly
-    case both
-    case notDetected
+enum AgentSoftwareKind: Hashable, Sendable {
+    case desktopApp
+    case commandLine
+}
+
+/// Agent apps observed open by one complete process scan, per provider. This is
+/// only presence information: neither an open app/CLI nor its CPU usage says
+/// that a task is working, waiting, or complete.
+enum AgentSoftwarePresence: Equatable, Sendable {
+    case detected([AgentProvider: Set<AgentExecutionSurface>])
     case scanFailed
 
     init(scan: AgentProcessScan?) {
@@ -102,37 +124,78 @@ enum CodexProcessPresence: String, Equatable, Sendable {
             self = .scanFailed
             return
         }
-
         self.init(snapshots: scan.snapshots)
     }
 
     init(snapshots: [AgentProcessSnapshot]) {
-
-        var desktopDetected = false
-        var cliDetected = false
+        var surfaces: [AgentProvider: Set<AgentExecutionSurface>] = [:]
         for snapshot in snapshots {
-            switch snapshot.executionSurface {
-            case .codexDesktop:
-                desktopDetected = true
-            case .codexCLI:
-                cliDetected = true
-            case .claudeCodeCLI, .claudeCodeDesktop, .paseo, .antigravity:
-                continue
-            }
+            surfaces[snapshot.executionSurface.agentProvider, default: []]
+                .insert(snapshot.executionSurface)
         }
+        self = .detected(surfaces)
+    }
 
-        switch (desktopDetected, cliDetected) {
-        case (true, true): self = .both
-        case (true, false): self = .desktopOnly
-        case (false, true): self = .cliOnly
-        case (false, false): self = .notDetected
-        }
+    /// Providers with at least one open app or CLI; empty when the scan failed.
+    var openProviders: Set<AgentProvider> {
+        guard case let .detected(surfaces) = self else { return [] }
+        return Set(surfaces.compactMap { $0.value.isEmpty ? nil : $0.key })
+    }
+
+    /// Desktop/command-line kinds open for `provider`.
+    func softwareKinds(for provider: AgentProvider) -> Set<AgentSoftwareKind> {
+        guard case let .detected(surfaces) = self else { return [] }
+        return Set((surfaces[provider] ?? []).compactMap(\.softwareKind))
     }
 }
 
 extension AgentProcessScan {
-    var codexPresence: CodexProcessPresence {
-        CodexProcessPresence(scan: self)
+    var softwarePresence: AgentSoftwarePresence {
+        AgentSoftwarePresence(scan: self)
+    }
+}
+
+/// Content of the menu's "Agent status" section.
+enum AgentStatusSection {
+    /// Agents CodeWake can observe, in the same order as the wake-source
+    /// summary. Cursor events are rejected as unsupported, so it is never
+    /// listed.
+    static let observableProviders: [AgentProvider] = AgentProvider.allCases
+        .filter { $0 != .cursor }
+        .sorted { $0.rawValue < $1.rawValue }
+
+    enum Notice: Equatable, Sendable {
+        /// No process scan has completed yet.
+        case notChecked
+        /// A complete scan found no open agent app and no agent has a task.
+        case noneOpen
+        /// The latest process enumeration failed; open apps are unknown.
+        case scanFailed
+    }
+
+    /// Lists every agent that is open or still has an unfinished task. An agent
+    /// that is closed and has no task is omitted instead of being shown as
+    /// "not detected".
+    static func providers(
+        presence: AgentSoftwarePresence?,
+        providersWithTasks: Set<AgentProvider>
+    ) -> [AgentProvider] {
+        let listed = (presence?.openProviders ?? []).union(providersWithTasks)
+        return observableProviders.filter { listed.contains($0) }
+    }
+
+    static func notice(
+        presence: AgentSoftwarePresence?,
+        listedProviders: [AgentProvider]
+    ) -> Notice? {
+        switch presence {
+        case .scanFailed?:
+            return .scanFailed
+        case nil:
+            return listedProviders.isEmpty ? .notChecked : nil
+        case .detected?:
+            return listedProviders.isEmpty ? .noneOpen : nil
+        }
     }
 }
 

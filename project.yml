@@ -195,7 +195,8 @@ targets:
       - Sources/Lidless/MenuBarLogoDoubleClickController.swift
       - Sources/Lidless/MenuPopoverLayout.swift
       - Sources/Lidless/DisplayTopologyMonitor.swift
-      - Sources/Lidless/AudioInputDeviceController.swift
+      - Sources/Lidless/AudioDeviceController.swift
+      - Sources/Lidless/AudioDeviceRouting.swift
       - Sources/Lidless/DisplaySleepAssertionController.swift
       - Sources/Lidless/AllDisplaysSleepController.swift
       - Sources/Lidless/DisplayBlackoutSupervisor.swift

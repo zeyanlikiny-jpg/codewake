@@ -385,566 +385,6 @@
         }
       }
     },
-    "audio.input.choice.unavailable": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (Unavailable)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@（不可用）"
-          }
-        }
-      }
-    },
-    "audio.input.current.accessibility": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Current system input: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前系统输入：%@"
-          }
-        }
-      }
-    },
-    "audio.input.switch.accessibility": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch system input to %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将系统输入切换到 %@"
-          }
-        }
-      }
-    },
-    "audio.input.switch.button": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch to %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换到 %@"
-          }
-        }
-      }
-    },
-    "audio.input.switch.reconnecting": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for %@ to reconnect…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等待 %@ 重新连接…"
-          }
-        }
-      }
-    },
-    "audio.input.switch.unavailable": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ unavailable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 不可用"
-          }
-        }
-      }
-    },
-    "Changes the macOS default input. Apps pinned to another microphone may not follow it.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes the macOS default input. Apps pinned to another microphone may not follow it."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更改 macOS 默认输入。已固定使用其他麦克风的应用可能不会跟随切换。"
-          }
-        }
-      }
-    },
-    "Connection unstable — switching paused": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connection unstable — switching paused"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接不稳定，已暂停切换"
-          }
-        }
-      }
-    },
-    "Couldn’t confirm microphone status": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t confirm microphone status"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法确认麦克风状态"
-          }
-        }
-      }
-    },
-    "Couldn’t confirm whether the current microphone is in use. Switching is paused for safety.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t confirm whether the current microphone is in use. Switching is paused for safety."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法确认当前麦克风是否正在使用，已为安全起见暂停切换。"
-          }
-        }
-      }
-    },
-    "Input devices changed. Please try again.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Input devices changed. Please try again."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入设备已变化，请重试。"
-          }
-        }
-      }
-    },
-    "Microphone in use": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microphone in use"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "麦克风正在使用"
-          }
-        }
-      }
-    },
-    "Please wait…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Please wait…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请稍候…"
-          }
-        }
-      }
-    },
-    "The input device is reconnecting. Switching will be available when it is stable.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The input device is reconnecting. Switching will be available when it is stable."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入设备正在重新连接，稳定后才能切换。"
-          }
-        }
-      }
-    },
-    "The microphone is being used by another app. Stop recording before switching.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The microphone is being used by another app. Stop recording before switching."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "麦克风正在被其他应用使用，请停止录音后再切换。"
-          }
-        }
-      }
-    },
-    "The target input became unavailable before switching.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The target input became unavailable before switching."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目标输入设备在切换前变为不可用。"
-          }
-        }
-      }
-    },
-    "The target input is unstable. Try again when it is ready.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The target input is unstable. Try again when it is ready."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目标输入设备状态不稳定，请在就绪后重试。"
-          }
-        }
-      }
-    },
-    "This input device has disconnected repeatedly. Switching will resume automatically when the connection is stable.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This input device has disconnected repeatedly. Switching will resume automatically when the connection is stable."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "该输入设备近期反复断开，连接稳定后会自动恢复。"
-          }
-        }
-      }
-    },
-    "Choose a different device for each slot. Unavailable inputs stay saved until they reconnect.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a different device for each slot. Unavailable inputs stay saved until they reconnect."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请为每个位置选择不同的设备。不可用的输入会保留，重新连接后即可使用。"
-          }
-        }
-      }
-    },
-    "Choose an input…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose an input…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择输入设备…"
-          }
-        }
-      }
-    },
-    "Choose two different input devices. Offline selections stay saved and become available again when reconnected.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose two different input devices. Offline selections stay saved and become available again when reconnected."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请选择两个不同的输入设备。离线选择会保留，并在重新连接后恢复可用。"
-          }
-        }
-      }
-    },
-    "Configure Input Switching…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configure Input Switching…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "配置输入切换…"
-          }
-        }
-      }
-    },
-    "Couldn’t monitor system input changes. CodeWake will refresh before switching.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t monitor system input changes. CodeWake will refresh before switching."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法实时监控系统输入变化。CodeWake · 醒码 会在切换前刷新。"
-          }
-        }
-      }
-    },
-    "Couldn’t read the available system input devices.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t read the available system input devices."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法读取可用的系统输入设备。"
-          }
-        }
-      }
-    },
-    "Couldn’t switch the system input device.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t switch the system input device."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法切换系统输入设备。"
-          }
-        }
-      }
-    },
-    "Current system input": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Current system input"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前系统输入"
-          }
-        }
-      }
-    },
-    "Input A": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Input A"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入 A"
-          }
-        }
-      }
-    },
-    "Input B": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Input B"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入 B"
-          }
-        }
-      }
-    },
-    "Input switching": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Input switching"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入切换"
-          }
-        }
-      }
-    },
-    "CodeWake changes only the macOS default input. Apps that use a fixed microphone may not follow it.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CodeWake changes only the macOS default input. Apps that use a fixed microphone may not follow it."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CodeWake · 醒码 只更改 macOS 默认输入。使用固定麦克风的应用可能不会跟随切换。"
-          }
-        }
-      }
-    },
-    "Microphone input": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Microphone input"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "麦克风输入"
-          }
-        }
-      }
-    },
-    "No system input": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No system input"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无系统输入设备"
-          }
-        }
-      }
-    },
-    "macOS didn’t confirm the system input change.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS didn’t confirm the system input change."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS 未能确认系统输入更改。"
-          }
-        }
-      }
-    },
-    "Switching input…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switching input…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在切换输入…"
-          }
-        }
-      }
-    },
-    "The selected input device is no longer available.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The selected input device is no longer available."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所选输入设备已不可用。"
-          }
-        }
-      }
-    },
     "“Only while charging” is on, so connect your Mac to power to keep it awake.": {
       "localizations": {
         "en": {
@@ -5421,16 +4861,10 @@
         }
       }
     },
-    "Codex status & recovery": {
+    "Agent status": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Codex status & recovery" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Codex 状态与恢复" } }
-      }
-    },
-    "Codex status": {
-      "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Codex status" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Codex 状态" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Agent status" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Agent 状态" } }
       }
     },
     "Codex task cancelled": {
@@ -5477,16 +4911,10 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "清除所有 CodeWake · 醒码 保持并将休眠控制权交还 macOS，不会强制立即休眠。" } }
       }
     },
-    "Task": {
+    "Refresh Agent Status": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Task" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "任务" } }
-      }
-    },
-    "Refresh Codex Status": {
-      "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Refresh Codex Status" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "刷新 Codex 状态" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Refresh Agent Status" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "刷新 Agent 状态" } }
       }
     },
     "Refreshing…": {
@@ -5513,91 +4941,85 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在退出…" } }
       }
     },
-    "codex.software.not_checked": {
+    "agent.status.not_checked": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Not checked" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "尚未检查" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Agent apps not checked yet" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "尚未检测 Agent 软件" } }
       }
     },
-    "codex.software.desktop_open": {
+    "agent.status.none_open": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Desktop app open" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "桌面版已开启" } }
+        "en": { "stringUnit": { "state": "translated", "value": "No open agent apps detected" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未检测到已开启的 Agent 软件" } }
       }
     },
-    "codex.software.cli_open": {
+    "agent.status.scan_failed": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "CLI open" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "CLI 已开启" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Unable to detect agent apps. Try refreshing later." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法检测 Agent 软件，请稍后刷新" } }
       }
     },
-    "codex.software.both_open": {
+    "agent.software.desktop": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Desktop app and CLI open" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "桌面版和 CLI 均已开启" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Desktop app" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "桌面版" } }
       }
     },
-    "codex.software.not_detected": {
+    "agent.software.command_line": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Not detected" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未检测到" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Command line" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "命令行" } }
       }
     },
-    "codex.software.detection_failed": {
+    "agent.software.desktop_and_command_line": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Unable to detect" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法检测" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Desktop app + command line" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "桌面版 + 命令行" } }
       }
     },
-    "codex.task.working": {
+    "agent.task.working": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Working (%d)" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "工作中（%d）" } }
       }
     },
-    "codex.task.waiting": {
-      "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Waiting (%d)" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "等待中（%d）" } }
-      }
-    },
-    "codex.task.waiting.input": {
+    "agent.task.waiting.input": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Waiting for input (%d)" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "等待输入（%d）" } }
       }
     },
-    "codex.task.waiting.plan": {
+    "agent.task.waiting.plan": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Waiting for plan confirmation (%d)" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "等待确认计划（%d）" } }
       }
     },
-    "codex.task.waiting.permission": {
+    "agent.task.waiting.permission": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Waiting for permission (%d)" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "等待授权（%d）" } }
       }
     },
-    "codex.task.finishing": {
+    "agent.task.finishing": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Confirming completion (%d)" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在确认完成（%d）" } }
       }
     },
-    "codex.task.idle": {
+    "agent.task.idle": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "No active task" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无活动任务" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Idle" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "空闲" } }
       }
     },
-    "codex.task.unknown": {
+    "agent.task.unknown": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Status unknown" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "状态未知" } }
       }
     },
-    "codex.task.unknown_count": {
+    "agent.task.unknown_count": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Unknown (%d)" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "未知（%d）" } }
@@ -5691,6 +5113,566 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Sound": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声音"
+          }
+        }
+      }
+    },
+    "Input": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入"
+          }
+        }
+      }
+    },
+    "Output": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输出"
+          }
+        }
+      }
+    },
+    "Auto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
+    "Manual": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动"
+          }
+        }
+      }
+    },
+    "Follow Priority Order": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow Priority Order"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按优先级自动选择"
+          }
+        }
+      }
+    },
+    "Set Device Priority…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Device Priority…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置设备优先级…"
+          }
+        }
+      }
+    },
+    "No device": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No device"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无设备"
+          }
+        }
+      }
+    },
+    "The selected device is no longer available.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected device is no longer available."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选设备已不可用。"
+          }
+        }
+      }
+    },
+    "The device became unavailable before switching.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The device became unavailable before switching."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备在切换前变为不可用。"
+          }
+        }
+      }
+    },
+    "The device is unstable. Try again when it is ready.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The device is unstable. Try again when it is ready."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备状态不稳定，请在就绪后重试。"
+          }
+        }
+      }
+    },
+    "Sound devices changed. Please try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound devices changed. Please try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声音设备已变化，请重试。"
+          }
+        }
+      }
+    },
+    "Couldn’t read the available sound devices.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t read the available sound devices."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取可用的声音设备。"
+          }
+        }
+      }
+    },
+    "Couldn’t monitor sound device changes. The list refreshes when the menu opens.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t monitor sound device changes. The list refreshes when the menu opens."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法实时监控声音设备变化，打开菜单时会刷新列表。"
+          }
+        }
+      }
+    },
+    "Couldn’t switch the sound device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t switch the sound device."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法切换声音设备。"
+          }
+        }
+      }
+    },
+    "macOS didn’t confirm the device change.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS didn’t confirm the device change."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 未能确认设备更改。"
+          }
+        }
+      }
+    },
+    "Input priority": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input priority"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入优先级"
+          }
+        }
+      }
+    },
+    "Output priority": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output priority"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输出优先级"
+          }
+        }
+      }
+    },
+    "Automatically use the highest-priority input": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically use the highest-priority input"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动选用优先级最高的输入设备"
+          }
+        }
+      }
+    },
+    "Automatically use the highest-priority output": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically use the highest-priority output"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动选用优先级最高的输出设备"
+          }
+        }
+      }
+    },
+    "No devices yet. Add the ones you prefer, most preferred first.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No devices yet. Add the ones you prefer, most preferred first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未添加设备。请按偏好顺序添加，最想用的放在最前。"
+          }
+        }
+      }
+    },
+    "Add Input Device…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Input Device…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加输入设备…"
+          }
+        }
+      }
+    },
+    "Add Output Device…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Output Device…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加输出设备…"
+          }
+        }
+      }
+    },
+    "In use": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In use"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中"
+          }
+        }
+      }
+    },
+    "Not connected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未连接"
+          }
+        }
+      }
+    },
+    "Move up": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移"
+          }
+        }
+      }
+    },
+    "Move down": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move down"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移"
+          }
+        }
+      }
+    },
+    "Remove from list": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from list"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从列表移除"
+          }
+        }
+      }
+    },
+    "Use Priority Order": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Priority Order"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复按优先级选择"
+          }
+        }
+      }
+    },
+    "The first connected device in the list is used. A device you pick by hand stays selected until it disconnects. Changing the input never changes the output.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first connected device in the list is used. A device you pick by hand stays selected until it disconnects. Changing the input never changes the output."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用列表中第一个已连接的设备。手动选择的设备会一直保持，直到它断开连接。更改输入不会影响输出。"
+          }
+        }
+      }
+    },
+    "Works the same way as the input list, and independently of it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works the same way as the input list, and independently of it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "规则与输入列表相同，两者互不影响。"
+          }
+        }
+      }
+    },
+    "CodeWake changes only the macOS default devices. Apps that use a fixed device may not follow.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CodeWake changes only the macOS default devices. Apps that use a fixed device may not follow."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CodeWake · 醒码 只更改 macOS 默认设备。使用固定设备的应用可能不会跟随切换。"
+          }
+        }
+      }
+    },
+    "audio.device.current.input": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input device: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入设备：%@"
+          }
+        }
+      }
+    },
+    "audio.device.current.output": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Output device: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输出设备：%@"
+          }
+        }
+      }
+    },
+    "audio.device.manual.pinned": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manually selected: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前为手动选择：%@"
           }
         }
       }
